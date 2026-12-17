@@ -1,6 +1,6 @@
 # Chumoku
 
-> Chumoku is a social media tracker. It puts public accounts from 17 networks in
+> Chumoku is a social media analytics overview. It puts public accounts from 17 networks in
 > one table, shows what went up or down, and answers questions about them in a
 > chat, ideas and scripts included. It also works from Claude and Codex over MCP.
 

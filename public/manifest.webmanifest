@@ -1,7 +1,7 @@
 {
   "name": "Chumoku",
   "short_name": "Chumoku",
-  "description": "Every social account in one table.",
+  "description": "Social media analytics overview.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

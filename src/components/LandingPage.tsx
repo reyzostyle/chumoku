@@ -138,9 +138,10 @@ export function LandingPage() {
           <header className={`${SECTION} relative pt-32 sm:pt-28 pb-20 sm:pb-28`}>
             <Floats />
             <h1 className="animate-fade-in-up text-center font-medium mx-auto" style={{ fontSize: 'clamp(2.5rem, 1.2rem + 5vw, 5rem)', letterSpacing: '-0.045em', lineHeight: 1 }}>
-              <span className="block">Post everywhere.</span>
-              <span className="block">Know what works.</span>
+              <span className="block">Social media</span>
+              <span className="block">analytics overview</span>
             </h1>
+            <p className="animate-fade-in-up text-center text-[17px] sm:text-[19px] mt-5" style={{ color: 'var(--text-muted)' }}>Post everywhere. Know what works.</p>
             <form onSubmit={start} className="animate-fade-in-up delay-100 ask max-w-md mx-auto mt-9" style={{ alignItems: 'center' }}>
               <input
                 value={accounts} onChange={e => setAccounts(e.target.value)} placeholder="@name or profile link" aria-label="@name or profile link"
