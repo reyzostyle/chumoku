@@ -187,7 +187,7 @@ export function TrackerApp() {
 
       {sheet && board && (
         <AccountSheet
-          account={sheet} onClose={() => setAccount(null)}
+          account={sheet} board={board} onClose={() => setAccount(null)} onRemove={() => { setAccount(null); actions(board).drop(sheet.id); }}
           onWhy={(p: Post) => {
             go('#/chat');
             ask(`Why did "${p.title.slice(0, 80) || 'this post'}" on ${NETWORKS[sheet.network].name} (${p.at.slice(0, 10)}) do the way it did?${p.video ? ' Watch it.' : ''}`);

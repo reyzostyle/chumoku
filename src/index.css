@@ -1181,7 +1181,6 @@ button.row:active,
 .tt th, .tt td { padding: 0 14px; height: 60px; text-align: right; white-space: nowrap; font-weight: 400; border-top: 1px solid var(--line); background: var(--bg-app); transition: background-color 0.15s ease; }
 .tt thead th, .tt thead td { height: 42px; border-top: 0; }
 .tt th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; width: 99%; min-width: 176px; max-width: 0; }
-.tt-who { min-width: 0; text-align: left; }
 .tt thead button { display: inline-flex; align-items: center; gap: 4px; margin-right: -4px; font-size: 13px; font-weight: 500; color: var(--text-muted); transition: color 0.15s ease; }
 .tt thead button svg { opacity: 0; width: 0; transition: opacity 0.15s ease; }
 .tt thead button:hover { color: var(--text); }
@@ -1278,6 +1277,7 @@ button.row:active,
 .line-plot b { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 3px var(--bg-app); pointer-events: none; }
 .line-axis { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--text-faint); }
 
+.set-mcp > * { min-width: 0; }
 .set-mcp { display: grid; gap: 22px 40px; align-items: center; margin-bottom: 28px; padding: 24px 20px; border-radius: var(--r-lg); }
 @media (min-width: 720px) { .set-mcp { grid-template-columns: minmax(0, 1fr) 400px; padding: 28px 28px 28px 32px; } }
 /* One line to a setting: its name, what it is, and the button at the same edge
@@ -1334,31 +1334,67 @@ button.row:active,
   .side { padding: 32px 28px 40px; }
   .tt th:first-child { min-width: 240px; }
 }
-/* A phone has no width for a table, so an account takes a line of its own and
-   its numbers stand under it, each under its heading. */
+/* On a phone: one big number, the chart, the other two, then the accounts, each
+   with room round it. */
 @media (max-width: 639px) {
-  .app .line { margin-top: 18px; }
-  .app .line-plot { height: 84px; }
-  .app .summary { margin-bottom: 18px; }
-  .app .tt-wrap, .app .tt-wrap > .overflow-x-auto { overflow: visible; }
-  .app .tt, .app .tt thead, .app .tt tbody { display: block; }
+  .app .sheet { padding-bottom: 48px; }
+  .seg-wide { width: 100%; }
+  .seg-wide .seg { display: flex; padding: 4px; }
+  .seg-wide .seg > button { flex: 1; padding: 10px 0; font-size: 14px; text-align: center; }
+  .seg-wide .seg__thumb { top: 4px; bottom: 4px; }
+  .app .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 20px; margin-bottom: 32px; }
+  .app .stats { display: contents; }
+  .app .stats dt { font-size: 14px; }
+  .app .stats dd { margin-top: 4px; font-size: 28px; }
+  .app .stats > :nth-child(2) { order: -2; grid-column: 1 / -1; }
+  .app .stats > :nth-child(2) dd { display: flex; align-items: baseline; gap: 12px; font-size: 52px; line-height: 1.05; }
+  .app .stats > :nth-child(2) .delta { margin: 0; font-size: 17px; }
+  .app .line { position: relative; order: -1; grid-column: 1 / -1; margin: 0; }
+  .app .line-say { position: absolute; bottom: calc(100% + 3px); }
+  .app .line-say[data-rest] { display: none; }
+  .app .line-plot { height: 124px; margin-top: 0; }
   .chat-bar { margin-top: 0; }
-  .app .tt tr { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 8px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .app .tt thead tr { padding: 0 0 8px; border: 0; }
-  .app .tt th, .app .tt td { height: auto; padding: 0; border: 0; text-align: left; }
-  .app .tt tbody td { line-height: 20px; }
-  .app .tt thead th:first-child, .app .tt thead .tt-x, .app .tt .tt-spark { display: none; }
-  .app .tt thead button { gap: 2px; margin: 0; font-size: 12px; line-height: 18px; }
-  .app .tt tbody th:first-child { position: static; grid-column: 1 / -1; width: auto; max-width: none; min-width: 0; padding: 0 40px 10px 0; }
-  .app .tt td[colspan] { grid-column: 1 / -1; }
-  .app .tt .delta { justify-content: flex-start; }
-  .app .tt .ava { width: 26px !important; height: 26px !important; }
-  .app .tt .ava i { width: 15px; height: 15px; }
-  .app .tt-who { display: flex; align-items: baseline; gap: 8px; }
-  .app .tt .tt-x { position: absolute; z-index: 2; top: 9px; background: none; right: -8px; width: auto; }
+  .chat .prose-sm { font-size: 16px; line-height: 25px; }
+  .chat .prose-sm p + p { margin-top: 14px; }
+  .chat .prose-sm .li + .li { margin-top: 12px; }
+  .said { margin-bottom: 22px; font-size: 16px; }
+  .set { min-height: 72px; font-size: 16px; }
+  .set-act:has(> .wide-only) { display: none; }
+  .set:has(.wide-only) .set-now { grid-column: 2 / -1; }
+  .set-mcp { margin-bottom: 20px; padding: 28px 20px; }
+  .upgrade .plan { padding: 28px 24px; }
+  .plan ul { font-size: 16px; line-height: 22px; }
+  .plan li { gap: 12px; padding: 7px 0; }
+  .plan-price { font-size: 44px; }
+  .plan .btn { height: 48px; font-size: 16px; }
+  .rail-link { gap: 14px; padding: 13px 12px; margin-bottom: 4px; border-radius: 12px; font-size: 16px; line-height: 22px; }
+  .rail-link svg { width: 20px; height: 20px; }
+  .rail-me i { width: 36px; height: 36px; font-size: 14px; }
+  .rail-me span { font-size: 13px; line-height: 18px; }
+  .rail-me b { font-size: 14px; }
+  .rail-me .icon-btn { width: 44px; height: 44px; }
 }
+.pl-head, .pl-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 0 12px; width: 100%; }
+.pl-head { padding-bottom: 8px; font-size: 13px; color: var(--text-muted); }
+.pl-head > * { display: flex; align-items: center; justify-content: flex-end; gap: 3px; min-height: 32px; }
+.pl-head [data-on="true"] { color: var(--text); }
+.pl-row { grid-template-columns: minmax(0, 1fr) 72px 72px; padding: 18px 0; border-top: 1px solid var(--line); text-align: left; }
+.pl-row:has(> .ava) { grid-template-columns: 44px minmax(0, 1fr) 72px 72px; }
+.pl-row:active { background: rgba(255, 255, 255, 0.03); }
+.pl-who { min-width: 0; }
+.pl-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 22px; font-weight: 500; }
+.pl-who small { font-size: 13px; line-height: 20px; color: var(--text-muted); }
+.pl-num { align-self: start; font-size: 16px; line-height: 22px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pl-num .delta { display: flex; justify-content: flex-end; font-size: 13px; line-height: 20px; }
+.pl-num .delta svg { width: 7px; height: 7px; }
+.pl-out { display: block; width: 100%; margin-top: 28px; padding: 14px 0; font-size: 15px; color: rgb(var(--danger-rgb)); }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 12px; margin: 4px 0 32px; }
+.facts dt { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.facts dd { margin-top: 2px; font-size: 20px; line-height: 26px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) { .pl, .facts, .pl-out { display: none; } }
 @media (min-width: 1180px) { .tt .tt-spark { display: table-cell; } }
-@media (max-width: 345px) { .app .tt tr { gap: 0 4px; } .app .tt thead button { font-size: 11px; letter-spacing: -0.01em; } }
+@media (max-width: 359px) { .mcp-apps { grid-template-columns: 1fr; } }
+@media (max-width: 345px) { .pl-head, .pl-row { grid-template-columns: minmax(0, 1fr) 62px 62px; gap: 0 8px; } .pl-row:has(> .ava) { grid-template-columns: 44px minmax(0, 1fr) 58px 58px; } }
 @media (min-width: 1024px) {
   .app { flex-direction: row; }
   .topbar, .rail-back { display: none; }

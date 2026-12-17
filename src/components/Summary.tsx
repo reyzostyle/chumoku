@@ -55,7 +55,7 @@ function Line({ days, period, up }: { days: Step[]; period: Period; up: boolean 
   };
   return (
     <div className="line" data-up={up ?? undefined}>
-      <p className="line-say" aria-live="polite">{at ? <><b>{say(at)}</b>, {span(at.day)}</> : 'Views by posting day'}</p>
+      <p className="line-say" data-rest={!at || undefined} aria-live="polite">{at ? <><b>{say(at)}</b>, {span(at.day)}</> : 'Views by posting day'}</p>
       <div
         className="line-plot" role="slider" tabIndex={0} aria-label="Views by posting day" aria-valuemin={0} aria-valuemax={last} aria-valuenow={on ?? last} aria-valuetext={`${span(days[on ?? last].day)}: ${say(days[on ?? last])}`}
         onPointerMove={point} onPointerDown={point} onPointerLeave={() => setOn(null)} onBlur={() => setOn(null)}

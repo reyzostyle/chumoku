@@ -119,7 +119,7 @@ function SignIn() {
     setState('done'); setPassword(''); setOpen(false);
   };
   return (<>
-    <Row label="Email" action={<Button size="sm" variant="secondary" onClick={() => signOut()}>Sign out</Button>}><p className="truncate">{user?.email}</p></Row>
+    <Row label="Email" action={<Button size="sm" variant="secondary" className="wide-only" onClick={() => signOut()}>Sign out</Button>}><p className="truncate">{user?.email}</p></Row>
     <Row
       label="Password" error={error}
       action={<Button size="sm" variant="secondary" onClick={() => { setOpen(o => !o); setState(''); setError(''); }}>{state === 'done' ? <><Check className="w-3.5 h-3.5" />Changed</> : 'Change'}</Button>}

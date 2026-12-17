@@ -4,6 +4,7 @@ import { change, changeText, count, shown, totals, type Account, type Board } fr
 import { Delta } from './Delta';
 import { NetworkIcon } from './NetworkIcon';
 import { Button, Page } from './Page';
+import { TableList } from './PhoneList';
 import { Summary, before } from './Summary';
 import { TableTitle } from './TableTitle';
 
@@ -16,8 +17,9 @@ export function Overview({ boards, accounts, onNew, onDelete }: { boards: Board[
     <Page>
       <header className="mb-6 sm:mb-8"><TableTitle boards={boards} board={null} onNew={onNew} onDelete={onDelete} /></header>
       <Summary accounts={all} period={30} />
-      <div className="tt-wrap overflow-x-auto">
-        <table className="tt" style={{ '--n': 4 } as React.CSSProperties}>
+      <TableList boards={boards} of={of} />
+      <div className="tt-wrap overflow-x-auto max-sm:hidden">
+        <table className="tt">
           <thead><tr><th scope="col"><span className="sr-only">Table</span></th>{['Followers', 'Views', 'Likes', 'Posts'].map(h => <th key={h} scope="col"><span className="text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>{h}</span></th>)}<td className="tt-x" /></tr></thead>
           <tbody>
             {boards.map(b => {

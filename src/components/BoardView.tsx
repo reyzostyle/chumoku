@@ -12,6 +12,7 @@ import { NetworkIcon } from './NetworkIcon';
 import { AddAccounts } from './AddAccounts';
 import { useReorder } from './Reorder';
 import { Button, Collapse, Page } from './Page';
+import { AccountList } from './PhoneList';
 import { PeriodPicker } from './PeriodPicker';
 import { Delta } from './Delta';
 import { Spark, Summary, before } from './Summary';
@@ -37,17 +38,23 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
     return t != null && (m == null || t < m) ? t : m;
   }, null);
 
+  const refresh = (className: string) => (
+    <Button variant="text" size="sm" onClick={act.refresh} disabled={busy} title="Refresh" aria-label="Refresh" className={className}>
+      <Spin className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />{busy ? 'Reading' : oldest != null ? ago(oldest) : 'Refresh'}
+    </Button>
+  );
   return (
     <Page>
-      <header className="mb-6 sm:mb-8">
-        <TableTitle key={board.id} boards={boards} board={board} onNew={act.create} onRename={name => act.save({ name })} onDelete={act.remove} />
+      <header className="mb-8">
+        <div className="flex items-center justify-between gap-4">
+          <TableTitle key={board.id} boards={boards} board={board} onNew={act.create} onRename={name => act.save({ name })} onDelete={act.remove} />
+          {accounts.length > 0 && refresh('sm:!hidden flex-shrink-0')}
+        </div>
         {accounts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mt-4">
-            <PeriodPicker value={board.period} onChange={period => act.save({ period })} />
-            <Button variant="text" size="sm" onClick={act.refresh} disabled={busy} title="Refresh" aria-label="Refresh" className="ml-1.5">
-              <Spin className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />{busy ? 'Reading' : oldest != null ? ago(oldest) : 'Refresh'}
-            </Button>
-            <span className="flex-1" />
+          <div className="flex items-center gap-2 mt-5 sm:mt-4">
+            <PeriodPicker wide value={board.period} onChange={period => act.save({ period })} />
+            {refresh('ml-1.5 max-sm:!hidden')}
+            <span className="flex-1 max-sm:hidden" />
             <ColumnsMenu board={board} onSave={act.save} />
           </div>
         )}
@@ -58,7 +65,8 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
       ) : (<>
         <Summary accounts={accounts} period={board.period} />
         <div className="tt-wrap">
-          <BoardTable board={board} accounts={accounts} reading={reading} failed={failed} act={act} />
+          <AccountList board={board} accounts={accounts} reading={reading} failed={failed} onSort={sort => act.save({ sort })} onOpen={act.open} />
+          <div className="max-sm:hidden"><BoardTable board={board} accounts={accounts} reading={reading} failed={failed} act={act} /></div>
           <div style={{ borderTop: '1px solid var(--line)' }}>
             <Collapse open={!adding}>
               <button type="button" className="tt-add" onClick={() => setAdding(true)}><Plus className="w-4 h-4" /> Add account</button>
@@ -84,7 +92,7 @@ export function BoardTable({ board, accounts, reading, failed, act, now }: {
   const visible = drag.order.map(id => rows.find(r => r.id === id)).filter((a): a is Account => !!a);
   return (
     <div className="overflow-x-auto">
-      <table className="tt" style={{ '--n': board.columns.length > 5 ? 4 : board.columns.length } as React.CSSProperties}>
+      <table className="tt">
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Account</span></th>
@@ -94,7 +102,7 @@ export function BoardTable({ board, accounts, reading, failed, act, now }: {
               return (
                 <th key={c} scope="col" aria-sort={on ? 'descending' : 'none'}>
                   <button type="button" data-on={on} onClick={() => act.save({ sort: on ? null : c })} title={on ? 'Back to your own order' : 'Highest first'}>
-                    {c === 'usual' ? <span>Usual<span className="max-sm:sr-only"> views</span></span> : COLUMNS[c].label}<Down className="w-3 h-3" />
+                    {COLUMNS[c].label}<Down className="w-3 h-3" />
                   </button>
                 </th>
               );
@@ -112,7 +120,7 @@ export function BoardTable({ board, accounts, reading, failed, act, now }: {
                   <span className="flex items-center gap-3 min-w-0">
                     {!board.sort && visible.length > 1 && <span className="tt-grip">{drag.handle(a.id, label)}</span>}
                     <Avatar account={a} />
-                    <button type="button" className="tt-who" onClick={e => { e.stopPropagation(); act.open(a.id); }}>
+                    <button type="button" className="min-w-0 text-left" onClick={e => { e.stopPropagation(); act.open(a.id); }}>
                       <span className="block text-[14px] font-medium truncate" style={{ color: 'var(--text)' }}>{a.name || label}</span>
                       <span className="block text-[12px] truncate" style={{ color: 'var(--text-faint)' }}>{under}</span>
                     </button>
@@ -173,8 +181,7 @@ export function Avatar({ account: a, size = 36 }: { account: Account; size?: num
 
 export const openProfile = (a: Account) => profileUrl(a.network, a.handle);
 
-// What the table shows and in what order. The first one is what a phone shows
-// without scrolling.
+// What the table shows and in what order. A phone has its own list.
 function ColumnsMenu({ board, onSave }: { board: Board; onSave: BoardActions['save'] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -189,8 +196,8 @@ function ColumnsMenu({ board, onSave }: { board: Board; onSave: BoardActions['sa
   const drag = useReorder(board.columns, ids => onSave({ columns: ids as Column[] }));
   const off = COLUMN_IDS.filter(c => !board.columns.includes(c));
   return (
-    <div ref={box} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen(o => !o)} aria-expanded={open}><Tune className="w-3.5 h-3.5" /><span className="max-sm:sr-only">Columns</span></Button>
+    <div ref={box} className="relative max-sm:hidden">
+      <Button variant="ghost" size="sm" onClick={() => setOpen(o => !o)} aria-expanded={open}><Tune className="w-3.5 h-3.5" />Columns</Button>
       {open && (
         <div className="pop pop--right animate-scale-in">
           {(drag.order as Column[]).map(c => (

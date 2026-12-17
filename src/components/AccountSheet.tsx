@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRightUpOutlineIcon as Out, ChatRoundLineOutlineIcon as Why, CloseCircleOutlineIcon as Close } from '@solar-icons/react';
-import { NETWORKS, ago, picture, count, shownHandle, tracker, type Account, type Post } from '../lib/tracker';
+import { NETWORKS, ago, picture, count, shownHandle, tracker, type Account, type Board, type Post } from '../lib/tracker';
 import { Avatar, openProfile } from './BoardView';
 import { NetworkIcon } from './NetworkIcon';
 import { Button, Seg, Skeleton } from './Page';
+import { PhoneFacts, PhoneRemove } from './PhoneList';
 
 // One account up close: how its followers moved and every post that was read,
 // each against what this account usually gets.
-export function AccountSheet({ account: a, onClose, onWhy }: {
-  account: Account; onClose: () => void; onWhy: (post: Post) => void;
+export function AccountSheet({ account: a, board, onClose, onWhy, onRemove }: {
+  account: Account; board: Board; onRemove: () => void; onClose: () => void; onWhy: (post: Post) => void;
 }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState('');
@@ -44,6 +45,7 @@ export function AccountSheet({ account: a, onClose, onWhy }: {
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Close className="w-5 h-5" /></button>
         </header>
 
+        <PhoneFacts account={a} board={board} />
         <Followers account={a} />
 
         {list && list.length > 0 && (
@@ -56,6 +58,7 @@ export function AccountSheet({ account: a, onClose, onWhy }: {
           : !list ? <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>
           : !list.length ? <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>{a.problem === 'private' ? 'This account is private, so its posts are not visible.' : 'No posts to show.'}</p>
           : list.map(p => <PostRow key={p.id} post={p} account={a} onWhy={onWhy} />)}
+        <PhoneRemove onRemove={onRemove} />
       </aside>
     </div>
   );

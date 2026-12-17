@@ -5,13 +5,14 @@ import { Check } from './BrandIcons';
 import { Seg } from './Page';
 
 const LONG: [Period, string, string][] = [[90, '3 months', '3m'], [180, '6 months', '6m'], [365, '1 year', '1y']];
-const two = (full: string, short: string) => <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span></>;
 
-// A week, a month, and a third button holding everything longer.
-export function PeriodPicker({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+// A week, a month, and a third button holding everything longer. `wide` is the
+// whole width of a phone.
+export function PeriodPicker({ value, onChange, wide }: { value: Period; onChange: (p: Period) => void; wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState<Period>(value > 30 ? value : 90);
   const box = useRef<HTMLDivElement>(null);
+  const two = (full: string, short: string) => (wide ? full : <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span></>);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -22,7 +23,7 @@ export function PeriodPicker({ value, onChange }: { value: Period; onChange: (p:
   }, [open]);
   const [, full, short] = LONG.find(l => l[0] === (value > 30 ? value : long))!;
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={wide ? 'relative seg-wide' : 'relative'}>
       <Seg<'7' | '30' | 'long'>
         options={[{ id: '7', label: two('7 days', '7d') }, { id: '30', label: two('30 days', '30d') }, { id: 'long', label: <span className="inline-flex items-center gap-1">{two(full, short)}<Down className="w-3 h-3" /></span> }]}
         value={value === 7 ? '7' : value === 30 ? '30' : 'long'}
