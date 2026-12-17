@@ -169,7 +169,7 @@ export function LandingPage() {
 
         {/* ── MCP: what it is, how it is done, what it is like ──────────────── */}
         <section id="mcp" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
-          <div className="glow glow--rose mcp-panel">
+          <div className="glow mcp-panel">
             <div>
               <h2 className="land-h">Your AI has never seen your channel.</h2>
               <p className="text-[16px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and it knows your numbers.</p>

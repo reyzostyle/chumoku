@@ -174,7 +174,7 @@ export function TrackerApp() {
     <div className="app">
       <Rail at={at} here={here} plan={data.plan.name} />
 
-      <main ref={main} className="app-main" data-aura={place.at === 'upgrade' || (place.at === 'chat' && !data.chat.length && !asking) || undefined}>
+      <main ref={main} className="app-main" data-aura={place.at === 'upgrade' || place.at === 'chat' || undefined}>
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
           : place.at === 'settings' ? <SettingsView data={data} onDisconnect={async () => { await tracker('mcp.off'); patch(d => ({ ...d, apps: [] })); }} />
           : place.at === 'upgrade' ? <UpgradeView plan={data.plan} />

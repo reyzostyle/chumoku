@@ -54,7 +54,7 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
       </header>
 
       {accounts.length === 0 ? (
-        <div className="plate p-5 sm:p-6"><img src="/mascot/chumoku-wink.png" alt="" className="w-20 h-auto mb-5" /><AddAccounts onAdd={act.add} /></div>
+        <div className="plate p-5 sm:p-6"><AddAccounts onAdd={act.add} /></div>
       ) : (<>
         <Summary accounts={accounts} period={board.period} />
         <div className="tt-wrap">

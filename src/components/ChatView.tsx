@@ -26,7 +26,7 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
   const empty = most > 0 && !chat.length && !asking && !failed;
 
   return (
-    <Page className={empty ? 'chat chat--empty' : 'chat'}>
+    <Page className="chat">
       <header className="flex items-center gap-4 mb-8">
         <h1 className="t-title flex-1">Chat</h1>
         {chat.length > 0 && !asking && <Button variant="text" size="sm" onClick={() => (sure ? (setSure(false), onClear()) : setSure(true))}>{sure ? 'Clear it for good?' : 'Clear'}</Button>}
@@ -34,12 +34,12 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
       <div className={empty ? 'flex-1 flex items-center' : 'flex-1'}>
         {chat.map(x => <div key={x.id} className="mb-10"><p className="said">{x.q}</p><Prose text={x.a} /></div>)}
         {failed && !asking && <div className="mb-10"><p className="said">{failed.q}</p><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>{failed.why}</p></div>}
-        {asking && <div className="mb-10"><p className="said">{asking}</p><p className="flex items-center gap-3 text-[15px]"><img src="/mascot/chumoku-thinking.svg" alt="" className="w-8 h-8 bob" /><span className="text-working">Looking through your posts</span></p></div>}
+        {asking && <div className="mb-10"><p className="said">{asking}</p><p className="text-[15px]"><span className="text-working">Looking through your posts</span></p></div>}
         {!most && !asking && (
           <div className="flex flex-wrap items-center gap-4"><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>Chat comes with a paid plan.</p><Button variant="primary" size="sm" onClick={() => { window.location.hash = '#/upgrade'; }}>See plans</Button></div>
         )}
         {empty && (
-          <div className="chat-hi"><img src="/mascot/chumoku-happy.png" alt="" />{STARTERS.map(s => <button key={s} type="button" onClick={() => send(s)}>{s}<Send className="w-4 h-4" /></button>)}</div>
+          <div className="chat-hi">{STARTERS.map(s => <button key={s} type="button" onClick={() => send(s)}>{s}<Send className="w-4 h-4" /></button>)}</div>
         )}
         <div ref={end} className="chat-end" />
       </div>
