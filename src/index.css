@@ -1031,8 +1031,54 @@ button.row:active,
 .shot-rail .rail-link[aria-current]:hover { color: var(--text); }
 .shot-main { flex: 1; min-width: 0; padding: 18px 14px; }
 
-/* Seventeen of them: one row, and on a phone six, five and six. */
-.nets { display: flex; justify-content: space-between; max-width: 880px; margin: 0 auto; }
+/* Three close-ups of the app, each running out of its card at the bottom. */
+.steps { display: grid; gap: 40px 14px; }
+.step { height: 264px; overflow: hidden; padding: 28px 24px 0; border-radius: var(--r-lg); background: radial-gradient(90% 70% at 50% 0%, rgba(150, 140, 255, 0.10), transparent 75%), var(--bg-raised); box-shadow: inset 0 0 0 1px var(--line); -webkit-mask-image: linear-gradient(#000 62%, transparent 99%); mask-image: linear-gradient(#000 62%, transparent 99%); }
+.steps > li:nth-child(2) .step { background: radial-gradient(90% 70% at 50% 0%, rgba(255, 128, 168, 0.12), transparent 75%), var(--bg-raised); }
+.steps h3 { margin-top: 16px; font-size: 20px; line-height: 26px; font-weight: 500; letter-spacing: -0.02em; text-wrap: balance; }
+.bit { min-height: 100%; padding: 6px 18px; border-radius: var(--r-md) var(--r-md) 0 0; font-size: 15px; background: var(--bg-app); box-shadow: 0 0 0 1px var(--line-strong), 0 20px 50px rgba(0, 0, 0, 0.5); }
+.bit li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.bit li + li { border-top: 1px solid var(--line); }
+.bit li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bit li > svg { flex-shrink: 0; }
+.bit-ok { color: var(--process); }
+.bit li > img { width: 34px; height: 44px; margin: 9px 0; border-radius: 6px; object-fit: cover; }
+.bit small { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+.bit li > b { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--process); }
+.bit li > b small { justify-content: flex-end; letter-spacing: 0; font-weight: 400; }
+.bit-chat { padding: 18px; line-height: 22px; color: var(--text-muted); }
+.bit-chat b { font-weight: 500; color: var(--text); }
+.bit-chat .said { margin: 0 0 14px auto; padding: 8px 14px; font-size: 15px; }
+.bit-chat p:not(.said) { margin-bottom: 18px; text-wrap: pretty; }
+
+.watch { display: grid; gap: 24px; }
+.watch-video { position: relative; overflow: hidden; border-radius: var(--r-lg); aspect-ratio: 3 / 2; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); }
+.watch-video img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 78%; }
+.watch-video::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); background: linear-gradient(transparent 48%, rgba(0, 0, 0, 0.86)); }
+.watch-video p { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 24px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; color: #fff; }
+.watch-video b { margin-left: auto; font-weight: 500; color: var(--process); }
+.watch-video > i { position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 14px; height: 3px; border-radius: 3px; background: linear-gradient(#fff, #fff) no-repeat 0 / 100% 100%, rgba(255, 255, 255, 0.28); animation: watch-run 9s linear infinite; }
+@keyframes watch-run { from { background-size: 0 100%, auto; } }
+.watch-say dl > div { padding: 16px 0; border-top: 1px solid var(--line); animation: watch-note 9s linear infinite backwards; }
+.watch-say dl > div:nth-child(2) { animation-delay: 3s; }
+.watch-say dl > div:nth-child(3) { animation-delay: 6s; }
+@keyframes watch-note { 0%, 4% { opacity: 0.5; } 7%, 31% { opacity: 1; } 35%, 100% { opacity: 0.5; } }
+.watch-say dt { font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.watch-say dd { margin-top: 2px; font-size: 19px; line-height: 26px; letter-spacing: -0.015em; text-wrap: balance; }
+.watch-so { display: flex; gap: 12px; margin-top: 4px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 17px; line-height: 25px; font-weight: 500; text-wrap: balance; }
+.watch-so img { width: auto; height: 15px; margin-top: 5px; }
+
+/* Every network, with the mark lit in the middle. */
+.net-card { overflow: hidden; padding: 48px 20px 40px; border-radius: var(--r-lg); background: radial-gradient(60% 70% at 50% 68%, rgba(150, 120, 255, 0.16), transparent 75%), var(--bg-raised); box-shadow: inset 0 0 0 1px var(--line); }
+.net-grid { display: none; gap: 10px; max-width: 800px; margin: 44px auto 0; }
+.net-grid[data-tall] { display: grid; max-width: 330px; }
+.net-grid span { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 22%; color: var(--text); background: rgba(255, 255, 255, 0.055); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); animation: net-light 6s ease-in-out infinite; }
+.net-grid span[data-empty] { background: rgba(255, 255, 255, 0.018); box-shadow: none; animation: none; }
+.net-grid svg { width: 40%; height: 40%; }
+.net-grid .net-us { background: #fff; box-shadow: 0 0 60px 8px rgba(255, 128, 168, 0.45), 0 0 120px 30px rgba(120, 130, 255, 0.3); animation: none; }
+.net-us img { width: 46%; filter: invert(1); }
+@keyframes net-light { 0%, 100% { color: rgba(255, 255, 255, 0.5); } 50% { color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .watch-video > i, .watch-say dl > div, .net-grid span { animation: none; } }
 /* The light behind the headline, on a card. The edge is an inset line and not a
    border: light under a see-through border starts over from the other side. */
 .glow { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); background: radial-gradient(96% 94% at 82% -8%, rgba(255, 128, 168, 0.38), transparent 70%), radial-gradient(80% 104% at 62% 110%, rgba(120, 130, 255, 0.30), transparent 70%), var(--bg-raised); }
@@ -1068,7 +1114,8 @@ button.row:active,
 .connect-can li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .connect-can svg { color: var(--text); }
 
-.land-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 24px; border-radius: var(--r-lg); background: var(--bg-raised); border: 1px solid var(--line); }
+.land-end { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 64px 24px; text-align: center; border-radius: var(--r-lg); }
+.land-end .btn { height: 46px; padding: 0 26px; font-size: 16px; }
 /* Comes up as it is scrolled to, where the browser can do that by itself. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) { .rise { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; } }
@@ -1087,20 +1134,25 @@ button.row:active,
   .shot .tt thead th, .shot .tt thead td { height: 36px; }
   .mcp-panel { padding: 28px 20px; }
   .mcp-chat { display: none; }
-  .nets { display: grid; grid-template-columns: repeat(12, 1fr); gap: 22px 0; justify-items: center; max-width: 320px; }
-  .nets > span { grid-column: span 2; }
-  .nets > :nth-child(7) { grid-column: 2 / span 2; }
-  .nets > :nth-child(12) { grid-column: 1 / span 2; }
   .shot .tt th, .shot .tt td { padding: 0 0 0 12px; }
   .shot .tt th:first-child { min-width: 0; padding: 0; }
   .shot .tt tr > :nth-child(n + 5), .shot .tt tbody tr:nth-child(n + 4) { display: none; }
 }
 @media (min-width: 640px) {
-  .land-end { padding: 28px 32px; }
+  .land-end { padding: 96px 32px; }
+  .net-card { padding: 72px 40px 64px; }
+  .net-grid { display: grid; }
+  .net-grid[data-tall] { display: none; }
   .shot-main { padding: 28px; }
   .mcp-chat { padding: 24px; }
 }
 @media (min-width: 900px) {
+  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .step { height: 340px; }
+  .watch { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px 72px; }
+  .watch > h2 { grid-column: 2; align-self: end; }
+  .watch-video { grid-row: 1 / span 2; grid-column: 1; aspect-ratio: 4 / 5; }
+  .watch-say { grid-column: 2; }
   .shot-rail { display: flex; }
   .mcp-panel { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; padding: 32px 32px 32px 48px; }
   .floats { inset: 0 calc(50% - min(50vw - 28px, 640px)) auto; height: 560px; }

@@ -5,12 +5,11 @@ import {
 } from '@solar-icons/react';
 import { BETA_KEY, DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
 import { FAQS } from '../lib/faq';
-import { NETWORKS, NETWORK_IDS, PLANS } from '../lib/tracker';
+import { NETWORK_IDS, PLANS } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
 import { AuthModal } from './AuthModal';
-import { Floats, McpDemo, Who, Window } from './LandingParts';
+import { Floats, McpDemo, NetGrid, Steps, Watched, Window } from './LandingParts';
 import { McpConnect } from './McpConnect';
-import { NetworkIcon } from './NetworkIcon';
 import { Plans } from './Plans';
 
 // One column and one gutter, the same pair the app uses.
@@ -23,7 +22,7 @@ const SOCIALS = [
   { label: 'Instagram', href: 'https://www.instagram.com/chumokuhq/' },
   { label: 'TikTok', href: 'https://www.tiktok.com/@chumokuhq' },
 ];
-const navLinks = [{ label: 'Pricing', id: 'pricing' }, { label: 'MCP', id: 'mcp' }, { label: 'FAQ', id: 'faq' }];
+const navLinks = [{ label: 'How it works', id: 'how' }, { label: 'Pricing', id: 'pricing' }, { label: 'MCP', id: 'mcp' }, { label: 'FAQ', id: 'faq' }];
 
 export function LandingPage() {
   const [authModal, setAuthModal] = useState<null | 'login' | 'signup'>(null);
@@ -141,7 +140,10 @@ export function LandingPage() {
               <span className="block">Social media</span>
               <span className="block">analytics overview</span>
             </h1>
-            <p className="animate-fade-in-up text-center text-[17px] sm:text-[19px] mt-5" style={{ color: 'var(--text-muted)' }}>Post everywhere. Know what works.</p>
+            <p className="animate-fade-in-up text-center text-[18px] sm:text-[21px] leading-[1.4] mt-6" style={{ color: 'var(--text-muted)' }}>
+              <span className="block">Every account on one screen.</span>
+              <span className="block text-balance">An agent that tells you what to post next.</span>
+            </p>
             <form onSubmit={start} className="animate-fade-in-up delay-100 ask max-w-md mx-auto mt-9" style={{ alignItems: 'center' }}>
               <input
                 value={accounts} onChange={e => setAccounts(e.target.value)} placeholder="@name or profile link" aria-label="@name or profile link"
@@ -156,44 +158,46 @@ export function LandingPage() {
           </header>
         </div>
 
-        <section className={`${SECTION} pb-20 sm:pb-32`}>
-          <p className="text-center text-[15px] font-medium mb-7">{NETWORK_IDS.length} networks</p>
-          <div className="nets" style={{ color: 'var(--text-muted)' }}>
-            {NETWORK_IDS.map(n => <span key={n} title={NETWORKS[n].name}><NetworkIcon network={n} className="w-6 h-6" /><span className="sr-only">{NETWORKS[n].name}</span></span>)}
-          </div>
+        <section id="how" className={`${SECTION} pb-24 sm:pb-36 scroll-mt-20`}>
+          <h2 className="land-h mb-9 sm:mb-12">Stop checking every app.</h2>
+          <Steps />
         </section>
 
-        <section className={`${SECTION} pb-20 sm:pb-32`}>
-          <h2 className="land-h mb-9 sm:mb-12">Made for you if</h2>
-          <Who />
-        </section>
-
-        {/* ── MCP: what it is, how it is done, what it is like ──────────────── */}
-        <section id="mcp" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
+        {/* ── The agent: theirs over MCP, or the one in the chat ───────────── */}
+        <section id="mcp" className={`${SECTION} pb-24 sm:pb-36 scroll-mt-20`}>
           <div className="glow mcp-panel">
             <div>
-              <h2 className="land-h">Your AI has never seen your channel.</h2>
-              <p className="text-[16px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and it knows your numbers.</p>
+              <h2 className="land-h">Let your agent do the thinking.</h2>
+              <p className="text-[17px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and Claude or Codex knows every number you have.</p>
               <div className="mt-8"><McpConnect /></div>
             </div>
             <McpDemo />
           </div>
         </section>
 
-        <section id="pricing" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
+        <section className={`${SECTION} pb-24 sm:pb-36`}><Watched /></section>
+
+        <section className={`${SECTION} pb-24 sm:pb-36`}>
+          <div className="net-card">
+            <h2 className="land-h text-center">{NETWORK_IDS.length} networks. One screen.</h2>
+            <NetGrid />
+          </div>
+        </section>
+
+        <section id="pricing" className={`${SECTION} pb-24 sm:pb-36 scroll-mt-20`}>
           <h2 className="land-h mb-9 sm:mb-12">Pricing</h2>
           <Plans action={n => (n === 'free' ? 'Get started' : `Get ${PLANS[n].label}`)} onPick={() => setAuthModal('signup')} />
         </section>
 
         {/* ── FAQ ──────────────────────────────────────────────────────────── */}
-        <section id="faq" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
+        <section id="faq" className={`${SECTION} pb-24 sm:pb-36 scroll-mt-20`}>
           <h2 className="land-h mb-9 sm:mb-12">Questions</h2>
           <FAQSection />
         </section>
 
-        <section className={`${SECTION} pb-20 sm:pb-32`}>
-          <div className="land-end">
-            <h2 className="text-[22px] sm:text-[26px] font-medium tracking-tight">Go see what worked.</h2>
+        <section className={`${SECTION} pb-24 sm:pb-36`}>
+          <div className="glow land-end">
+            <h2 className="land-h">Stop guessing what to post.</h2>
             <button onClick={() => setAuthModal('signup')} className="btn btn--primary">Get started</button>
           </div>
         </section>

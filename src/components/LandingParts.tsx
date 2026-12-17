@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ArrowUpOutlineIcon as Send, ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
 import { SAMPLE } from '../lib/sample';
-import { cell, change, changeText, shown, type Board, type Network } from '../lib/tracker';
+import { NETWORKS, NETWORK_IDS, cell, change, changeText, shown, type Board, type Network } from '../lib/tracker';
 import { BoardTable } from './BoardView';
-import { Claude } from './BrandIcons';
+import { Check, Claude } from './BrandIcons';
 import { Delta } from './Delta';
 import { NetworkIcon } from './NetworkIcon';
 import { PeriodPicker } from './PeriodPicker';
@@ -50,21 +50,72 @@ export function Window({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-const WHO = [
-  { title: 'You post one video everywhere', text: 'See where it worked without opening every app.' },
-  { title: 'You run a few channels', text: 'A table for each, and one for all of them.' },
-  { title: 'You watch your niche', text: 'Add anyone public and see what works for them.' },
+const LINKS: [Network, string][] = [['tiktok', 'tiktok.com/@you'], ['youtube', 'youtube.com/@you'], ['instagram', 'instagram.com/you'], ['x', 'x.com/you'], ['twitch', 'twitch.tv/you']];
+const HITS: { network: Network; pic: string; title: string; views: string; times: string }[] = [
+  { network: 'tiktok', pic: 'car', title: 'Will it start?', views: '124K', times: '5.8x' },
+  { network: 'youtube', pic: 'lake', title: 'Do not swim', views: '41K', times: '4.2x' },
+  { network: 'instagram', pic: 'football', title: 'Worst corner', views: '15K', times: '2.4x' },
+  { network: 'x', pic: 'setup', title: 'My desk now', views: '3.4K', times: '1.8x' },
 ];
-export function Who() {
+
+// Three steps, each a piece of the app close up.
+export function Steps() {
+  const steps = [
+    { title: 'Paste your links. No passwords.', body: <ul className="bit">{LINKS.map(([n, l]) => <li key={n}><NetworkIcon network={n} className="w-4 h-4" /><span>{l}</span><Check className="w-4 h-4 bit-ok" /></li>)}</ul> },
+    { title: 'See what took off.', body: <ul className="bit">{HITS.map(h => <li key={h.title}><img src={`/shorts/${h.pic}.jpg`} alt="" loading="lazy" /><span>{h.title}<small><NetworkIcon network={h.network} className="w-3 h-3" />{h.views} views</small></span><b>{h.times}<small>usual</small></b></li>)}</ul> },
+    { title: 'Ask what to post next.', body: <div className="bit bit-chat"><p className="said">What do I post next?</p><p><b>Another cold start.</b> That one did 5.8x your usual, and nobody talks in the first second.</p><p className="said">Write it</p><p><b>Open on the key turning.</b> No intro, no music.</p></div> },
+  ];
   return (
-    <div className="grid gap-8 sm:gap-6 sm:grid-cols-3">
-      {WHO.map(w => (
-        <div key={w.title} className="rise pt-5" style={{ borderTop: '1px solid var(--line-strong)' }}>
-          <h3 className="text-[17px] font-medium tracking-tight">{w.title}</h3>
-          <p className="text-[15px] leading-[22px] mt-1.5 text-balance" style={{ color: 'var(--text-muted)' }}>{w.text}</p>
+    <ol className="steps">
+      {steps.map(x => <li key={x.title} className="rise"><div className="step" aria-hidden="true">{x.body}</div><h3>{x.title}</h3></li>)}
+    </ol>
+  );
+}
+
+// One video, and what the agent saw in it. The line under the picture and the
+// three notes share one clock.
+const SAW = [
+  ['First second', 'The engine turns. Nobody talks.'],
+  ['Then', 'One question: will it start at -30?'],
+  ['The end', 'Cuts the moment it starts.'],
+];
+export function Watched() {
+  return (
+    <div className="watch">
+      <h2 className="land-h">It watches your videos too.</h2>
+      <div className="watch-video rise">
+        <img src="/shorts/car.jpg" alt="" loading="lazy" />
+        <p><NetworkIcon network="tiktok" className="w-4 h-4" />124K views<b>5.8x your usual</b></p>
+        <i aria-hidden="true" />
+      </div>
+      <div className="watch-say">
+        <dl>{SAW.map(([when, what]) => <div key={when}><dt>{when}</dt><dd>{what}</dd></div>)}</dl>
+        <p className="watch-so"><img src="/chumoku-mark.png" alt="" />Do it again with another car, and keep the silence.</p>
+      </div>
+    </div>
+  );
+}
+
+// Every network around the mark, the known ones closest to it. A dot is an
+// empty place, # is the mark. A phone gets its own arrangement.
+const WIDE = ['.aa.a.aa.', 'aaaa#aaaa', '.aa...aa.'], TALL = ['.aaa.', 'aa.aa', 'aa#aa', 'aa.aa', '.a.a.'];
+function place(rows: string[]): (Network | '#' | null)[] {
+  const wide = rows[0].length, mid = rows.length >> 1, cells = rows.join('').split('');
+  const far = (i: number) => Math.hypot((i % wide) - (wide >> 1), Math.floor(i / wide) - mid);
+  const near = cells.map((_, i) => i).filter(i => cells[i] === 'a').sort((a, b) => far(a) - far(b));
+  return cells.map((c, i) => (c === '#' ? '#' : c === 'a' ? NETWORK_IDS[near.indexOf(i)] : null));
+}
+export function NetGrid() {
+  return (
+    <>
+      <p className="sr-only">{NETWORK_IDS.map(n => NETWORKS[n].name).join(', ')}</p>
+      {[WIDE, TALL].map(rows => (
+        <div key={rows.length} className="net-grid" data-tall={rows === TALL || undefined} style={{ gridTemplateColumns: `repeat(${rows[0].length}, 1fr)` }} aria-hidden="true">
+          {place(rows).map((n, i) => (n === '#' ? <span key={i} className="net-us"><img src="/chumoku-mark.png" alt="" /></span>
+            : <span key={i} data-empty={!n || undefined} style={{ animationDelay: `${-((i * 37) % 60) / 10}s` }}>{n && <NetworkIcon network={n} />}</span>))}
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
