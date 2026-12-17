@@ -99,7 +99,7 @@ export interface Post {
   comments: number | null;
 }
 
-export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; best: number | null; partial: boolean }
+export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; top?: Post | null; partial: boolean }
 export interface Stats { 7: Window; 30: Window; usual: number | null; last: string | null }
 export type Period = 7 | 30;
 
@@ -128,7 +128,15 @@ export interface Board {
   accounts: string[];
 }
 
-export interface Note { id: string; text: string; url: string | null; created_at: string; updated_at: string }
+export interface Exchange { id: string; q: string; a: string; created_at: string }
+
+// What a person may use. One plan, so the question is only whether you have it.
+export const PLANS = {
+  free: { accounts: 3, messages: 10, reads: 10 },
+  pro: { accounts: 30, messages: 150, reads: 60 },      // reads are a day's, the others a month's
+} as const;
+export const PRICE = 9;                                  // dollars a month
+export interface Plan { name: keyof typeof PLANS; billing: boolean; messages: number }
 
 // ── Arithmetic ───────────────────────────────────────────────────────────────
 const DAY = 86_400_000;
@@ -142,16 +150,18 @@ const sum = (list: (number | null)[]): number | null => {
   return known.length ? known.reduce((a, b) => a + b, 0) : list.length ? null : 0;
 };
 
+export const score = (p: Post) => p.views ?? p.likes ?? 0;
+const best = (list: Post[]): Post | null => list.reduce<Post | null>((m, p) => (score(p) > (m ? score(m) : 0) ? p : m), null);
+
 // `covers` is how far back the posts that were read go, when the platform had
 // more to give. A window reaching past it is a floor, and is shown with a plus.
 export function statsOf(posts: Post[], covers: string | null, now = Date.now()): Stats {
   const window = (days: number): Window => {
     const start = now - days * DAY;
     const inside = posts.filter(p => Date.parse(p.at) >= start);
-    const views = inside.map(p => p.views).filter((n): n is number => n != null);
     return {
       views: sum(inside.map(p => p.views)), likes: sum(inside.map(p => p.likes)), comments: sum(inside.map(p => p.comments)),
-      posts: inside.length, best: views.length ? Math.max(...views) : null,
+      posts: inside.length, top: best(inside),
       partial: covers != null && Date.parse(covers) > start,
     };
   };
@@ -178,20 +188,16 @@ export function viewsGained(before: Post[], after: Post[]): number {
 // `period`: whether the number is for the board's window (7 or 30 days).
 export const COLUMNS = {
   followers:  { label: 'Followers',     period: false },
-  gained:     { label: 'New followers', period: true },
   views:      { label: 'Views',         period: true },
-  gainedViews:{ label: 'New views',     period: true },
   usual:      { label: 'Usual views',   period: false },
-  best:       { label: 'Best post',     period: true },
   likes:      { label: 'Likes',         period: true },
   comments:   { label: 'Comments',      period: true },
-  engagement: { label: 'Engagement',    period: true },
   posts:      { label: 'Posts',         period: true },
   last:       { label: 'Last post',     period: false },
 } as const;
 export type Column = keyof typeof COLUMNS;
 export const COLUMN_IDS = Object.keys(COLUMNS) as Column[];
-export const DEFAULT_COLUMNS: Column[] = ['followers', 'views', 'usual', 'likes', 'last'];
+export const DEFAULT_COLUMNS: Column[] = ['followers', 'views', 'likes', 'last'];
 export const cleanColumns = (list: unknown): Column[] => {
   const ok = Array.isArray(list) ? [...new Set(list)].filter((c): c is Column => COLUMN_IDS.includes(c as Column)) : [];
   return ok.length ? ok : DEFAULT_COLUMNS;
@@ -202,24 +208,69 @@ const within = (a: Account, period: Period, now: number) => {
   return a.days.filter(d => d[0] >= start);
 };
 
-// The number behind a cell, and the day it counts from where that is not the
-// whole window yet. null is "the platform does not say" or "too early".
-export function cell(a: Account, column: Column, period: Period, now = Date.now()): { value: number | null; partial?: boolean; since?: string } {
+// Followers won inside the window, and the day that counts from. null until
+// there are two days to compare.
+export function gain(a: Account, period: Period, now = Date.now()): { value: number; since: string } | null {
+  const days = within(a, period, now).filter(d => d[1] != null);
+  return days.length < 2 ? null : { value: days[days.length - 1][1]! - days[0][1]!, since: days[0][0] };
+}
+
+// The number behind a cell. null is "the platform does not say".
+export function cell(a: Account, column: Column, period: Period): { value: number | null; partial?: boolean } {
   if (column === 'followers') return { value: a.followers };
-  if (column === 'gained' || column === 'gainedViews') {
-    const days = within(a, period, now).filter(d => column === 'gainedViews' || d[1] != null);
-    if (days.length < 2) return { value: null };
-    return column === 'gained'
-      ? { value: days[days.length - 1][1]! - days[0][1]!, since: days[0][0] }
-      : { value: NETWORKS[a.network].views ? days.slice(1).reduce((n, d) => n + d[2], 0) : null, since: days[0][0] };
-  }
   const s = a.stats;
   if (!s) return { value: null };
   if (column === 'usual') return { value: s.usual };
   if (column === 'last') return { value: s.last ? Date.parse(s.last) : null };
-  const w = s[period];
-  if (column === 'engagement') return { value: w.views ? ((w.likes ?? 0) + (w.comments ?? 0)) / w.views : null };
-  return { value: w[column], partial: w.partial && column !== 'best' };
+  return { value: s[period][column], partial: s[period].partial };
+}
+
+// Several accounts as one: the numbers on top of a table and on a shared picture.
+export function totals(list: Account[], period: Period) {
+  const add = (column: Column) => {
+    const known = list.map(a => cell(a, column, period)).filter(x => x.value != null);
+    return { value: known.length ? known.reduce((n, x) => n + x.value!, 0) : null, partial: known.some(x => x.partial) };
+  };
+  const gains = list.map(a => gain(a, period)).filter(g => g != null);
+  const tops = list.map(a => ({ account: a, post: a.stats?.[period].top })).filter((x): x is { account: Account; post: Post } => !!x.post);
+  return {
+    followers: add('followers'), views: add('views'), likes: add('likes'), posts: add('posts'),
+    gained: gains.length ? gains.reduce((n, g) => n + g!.value, 0) : null,
+    top: tops.sort((x, y) => score(y.post) - score(x.post))[0] ?? null,
+  };
+}
+// Under ten thousand every one of them counts, so the number is whole.
+export const count = (n: number) => (Math.abs(n) < 10_000 ? Math.round(n).toLocaleString('en-US') : shortNumber(n));
+export const shown = (x: { value: number | null; partial?: boolean }) => (x.value == null ? '–' : `${count(x.value)}${x.partial ? '+' : ''}`);
+export const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${count(Math.abs(n))}`;
+
+// ── Milestones ───────────────────────────────────────────────────────────────
+export interface TrackerEvent {
+  id: string; account_id: string; kind: 'followers' | 'views' | 'hit'; n: number;
+  post: Pick<Post, 'title' | 'url' | 'views'> | null; fresh: boolean; at: string;
+}
+// 100, 250, 500, 1K, 2.5K ... the highest one a number has passed.
+export function mark(n: number, from = 100): number | null {
+  let found: number | null = null;
+  for (let ten = 100; ten <= n; ten *= 10) for (const m of [1, 2.5, 5]) if (ten * m <= n && ten * m >= from) found = ten * m;
+  return found;
+}
+
+// What a reading gives rise to. Anything already recorded is dropped by its key.
+export function eventsOf(followers: number | null, posts: Post[], usual: number | null, now = Date.now()) {
+  const out: { key: string; kind: TrackerEvent['kind']; n: number; post: TrackerEvent['post'] }[] = [];
+  const brief = (p: Post) => ({ title: p.title.slice(0, 120), url: p.url, views: p.views });
+  const f = followers != null ? mark(followers) : null;
+  if (f) out.push({ key: `followers:${f}`, kind: 'followers', n: f, post: null });
+  const top = best(posts.filter(p => p.views != null));
+  const v = top ? mark(top.views!, 1000) : null;
+  if (v) out.push({ key: `views:${v}`, kind: 'views', n: v, post: brief(top!) });
+  if (usual != null && usual >= 100) {
+    for (const p of posts) {
+      if (p.views != null && p.views >= 3 * usual && now - Date.parse(p.at) < 7 * DAY) out.push({ key: `hit:${p.id}`, kind: 'hit', n: Math.floor(p.views / usual), post: brief(p) });
+    }
+  }
+  return out;
 }
 
 export function shortNumber(n: number): string {
@@ -235,12 +286,8 @@ export function ago(ms: number, now = Date.now()): string {
   return `${Math.floor(h / 24 / 30)}mo ago`;
 }
 export function cellText(a: Account, column: Column, period: Period, now = Date.now()): string {
-  const { value, partial } = cell(a, column, period, now);
-  if (value == null) return '–';
-  if (column === 'last') return ago(value, now);
-  if (column === 'engagement') return `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
-  if (column === 'gained') return `${value > 0 ? '+' : value < 0 ? '−' : ''}${shortNumber(Math.abs(value))}`;
-  return `${column === 'gainedViews' && value > 0 ? '+' : ''}${shortNumber(value)}${partial ? '+' : ''}`;
+  const c = cell(a, column, period);
+  return column === 'last' && c.value != null ? ago(c.value, now) : shown(c);
 }
 
 export function sortAccounts(list: Account[], board: Pick<Board, 'sort' | 'period'>): Account[] {

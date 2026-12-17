@@ -27,9 +27,8 @@ export async function handle(req: Request, db: any, run: Run): Promise<Response>
       case 'remove': await api.remove(b.board, b.account); return json({});
       case 'read': return json(await api.read(b.account, !!b.force));
       case 'posts': return json(await api.posts(b.account));
-      case 'ask': return json({ answer: await api.ask(b.board, b.question, Array.isArray(b.earlier) ? b.earlier : []) });
-      case 'note.save': return json(await api.saveNote(b));
-      case 'note.delete': await api.deleteNote(b.id); return json({});
+      case 'chat': return json(await api.chat(b.question));
+      case 'chat.clear': await api.clearChat(); return json({});
       case 'key.new': return json({ key: await api.newKey() });
       case 'key.delete': await api.deleteKey(); return json({});
     }

@@ -1,3 +1,5 @@
+import { PLANS } from './tracker-core.ts';
+
 // Onboarding drip copy + markup.
 //
 // Kept as one module so the worker stays plumbing and the words live in a
@@ -319,6 +321,21 @@ export function renderStep(step: number, ctx: EmailCtx): RenderedEmail | null {
 // _shared/apple.ts). What they bought in numbers, when it comes back, and how
 // to stop it, in the same voice as the drip.
 export function subscribed(opts: { appUrl: string; plan: 'pro' | 'agency'; store: 'stripe' | 'apple' }): RenderedEmail {
+  // The site sells one plan now; the copy below it is the iPhone app's.
+  if (opts.store === 'stripe') {
+    const has = `${PLANS.pro.accounts} accounts, ${PLANS.pro.messages} messages a month, and claude and codex.`;
+    return {
+      subject: "you're on pro",
+      text: `you're on pro.\n\n${has}\n\nthe link for claude and codex is in settings. you can cancel there any time too.\n\nopen chumoku: ${opts.appUrl}`,
+      html: layout({
+        preheader: has,
+        body: mascot('excited') + h("you're on pro.") + p(strong(has)) + p('the link for claude and codex is in settings. you can cancel there any time too.'),
+        ctaLabel: 'open chumoku',
+        ctaUrl: opts.appUrl,
+        footer: "you're getting this because you subscribed to chumoku.",
+      }),
+    };
+  }
   const name = opts.plan === 'agency' ? 'pro' : 'plus';
   const credits = opts.plan === 'agency' ? 300 : 100;
   const scripts = opts.plan === 'agency' ? 100 : 30;

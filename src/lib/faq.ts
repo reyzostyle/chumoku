@@ -4,7 +4,7 @@
 export const FAQS: { q: string; a: string }[] = [
   {
     q: 'What does Chumoku do?',
-    a: 'It puts your social accounts and the ones you watch in one table. You pick the accounts, the numbers and their order, and you can ask why a post worked.',
+    a: 'It puts all your social accounts in one table and answers questions about them. You see followers, views and posts together, chat about what works, and get pictures of your week and month to share.',
   },
   {
     q: 'Which networks work?',
@@ -12,22 +12,22 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'Do I need to connect my accounts?',
-    a: 'No. A name or a link is enough, so it works for competitors too. Only public accounts can be read: no passwords, no permissions.',
+    a: 'No. A name or a link is enough, so you give no passwords and no permissions. Only public accounts can be read.',
   },
   {
     q: 'How fresh are the numbers?',
-    a: 'They are read when you open a board and the last reading is older than twelve hours, or when you press refresh.',
+    a: 'They are read when you open a table and the last reading is older than twelve hours, or when you press refresh.',
   },
   {
     q: 'Why is a number missing?',
     a: 'Not every network shows every number. LinkedIn and Threads do not show views to the public, and growth appears from the second day on.',
   },
   {
-    q: 'How does it work with Claude?',
-    a: 'Settings gives you a personal link. Paste it into Claude as a connector and it can read your boards, add accounts and save notes from any chat.',
+    q: 'How does it work with Claude and Codex?',
+    a: 'Settings gives you a personal link. Add it to Claude or Codex and it can read your accounts and posts, add accounts and have a video watched, from any chat.',
   },
   {
     q: 'What does it cost?',
-    a: 'Nothing while it is new.',
+    a: 'Nothing right now.',
   },
 ];

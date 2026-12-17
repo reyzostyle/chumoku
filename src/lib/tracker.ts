@@ -1,5 +1,5 @@
 import { FUNCTIONS_URL, fetchWithRetry, getSessionToken } from './supabase';
-import type { Account, Board, Note } from '../../supabase/functions/_shared/tracker-core.ts';
+import type { Account, Board, Exchange, Plan, TrackerEvent } from '../../supabase/functions/_shared/tracker-core.ts';
 
 // The arithmetic lives beside the server code that uses the same numbers.
 export * from '../../supabase/functions/_shared/tracker-core.ts';
@@ -7,17 +7,19 @@ export * from '../../supabase/functions/_shared/tracker-core.ts';
 export interface TrackerState {
   boards: Board[];
   accounts: Account[];
-  notes: Note[];
-  connectedAt: string | null;   // when the Claude link was made
+  events: TrackerEvent[];
+  chat: Exchange[];
+  plan: Plan;
+  connectedAt: string | null;   // when the link for Claude and Codex was made
 }
 
 // Everything the page asks for goes through one function. The server words only
 // the refusals a person can act on; anything else gets `fallback`.
-export async function tracker<T = unknown>(action: string, body: object = {}, fallback = 'That did not work. Try again.'): Promise<T> {
+export async function tracker<T = unknown>(action: string, body: object = {}, fallback = 'That did not work. Try again.', at = 'tracker'): Promise<T> {
   let res: Response;
   try {
     const token = await getSessionToken();
-    res = await fetchWithRetry(`${FUNCTIONS_URL}/tracker`, {
+    res = await fetchWithRetry(`${FUNCTIONS_URL}/${at}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...body }),

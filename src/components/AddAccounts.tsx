@@ -9,6 +9,7 @@ import { Button } from './Page';
 // person is usually @name in four places.
 export function AddAccounts({ onAdd, onCancel }: { onAdd: (targets: Target[]) => Promise<void>; onCancel?: () => void }) {
   const [input, setInput] = useState(() => peek(PENDING_ADD_KEY) ?? '');
+  const [more, setMore] = useState(false);
   const [picked, setPicked] = useState<Network[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -61,7 +62,7 @@ export function AddAccounts({ onAdd, onCancel }: { onAdd: (targets: Target[]) =>
         {unreadable ? 'That is not a profile link' : names.length ? `Where is ${names[0].startsWith('@') ? names[0] : `@${names[0]}`}?` : 'Networks'}
       </p>
       <div className="flex flex-wrap gap-1.5">
-        {NETWORK_IDS.filter(n => NETWORKS[n].bare || !names.length).map(n => {
+        {NETWORK_IDS.filter((n, i) => (NETWORKS[n].bare || !names.length) && (more || i < 4 || picked.includes(n) || targets.some(t => t.network === n))).map(n => {
           const linked = targets.some(t => t.network === n);
           const on = picked.includes(n) || linked;
           return (
@@ -73,6 +74,7 @@ export function AddAccounts({ onAdd, onCancel }: { onAdd: (targets: Target[]) =>
             </button>
           );
         })}
+        {!more && <button type="button" className="chip net" onClick={() => setMore(true)}>{NETWORK_IDS.length - 4} more</button>}
       </div>
       {targets.length > 1 && (
         <p className="text-[13px] mt-4 break-words" style={{ color: 'var(--text-muted)' }}>

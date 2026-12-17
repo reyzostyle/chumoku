@@ -53,8 +53,8 @@ export function PrivacyPolicy() {
                 details, used to create and secure your account.
               </li>
               <li>
-                <span className="text-white">What you add</span> — your boards, the accounts on them, your
-                notes and the questions you ask.
+                <span className="text-white">What you add</span> — your tables, the accounts in them and
+                your chat, which you can clear at any time.
               </li>
               <li>
                 <span className="text-white">Public data about tracked accounts</span> — name, picture
@@ -112,14 +112,14 @@ export function PrivacyPolicy() {
 
           <Section title="How we use your data">
             <ul className="list-disc pl-5 space-y-1.5">
-              <li>To show your boards, answer your questions and keep your notes.</li>
+              <li>To show your tables and answer your questions.</li>
               <li>To operate your account, apply usage limits, and prevent abuse.</li>
               <li>To process payments and manage subscriptions through Stripe.</li>
               <li>To communicate with you about your account and the service.</li>
             </ul>
             <p>
-              When you ask a question, the numbers and posts on that board, and the public video it is
-              about, are sent to our AI processing provider (Google Gemini) to write the answer. These
+              When you ask a question, the numbers and posts in your tables, the last messages of your chat
+              and the public video it is about are sent to our AI processing provider (Google Gemini) to write the answer. These
               providers process the data on our behalf.
             </p>
           </Section>
@@ -136,8 +136,8 @@ export function PrivacyPolicy() {
 
           <Section title="Claude and other MCP clients">
             <p>
-              If you create a personal link in Settings, whoever holds it can read your boards and notes and
-              change them. We store only a one-way hash of it. You can turn it off or replace it at any
+              If you create a personal link in Settings, whoever holds it can read your tables and
+              change which accounts are in them. We store only a one-way hash of it. You can turn it off or replace it at any
               time. What an MCP client does with the answers is covered by that client's own policy.
             </p>
           </Section>
@@ -190,7 +190,7 @@ export function PrivacyPolicy() {
               >
                 Google Account permissions
               </a>
-              . You can delete your account, with your boards and notes, in Settings. Public readings of
+              . You can delete your account, with your tables and chat, in Settings. Public readings of
               tracked accounts are not tied to you and stay. If your own public account is tracked here and
               you want it removed, write to us.
             </p>

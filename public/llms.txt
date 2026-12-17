@@ -1,38 +1,38 @@
 # Chumoku
 
 > Chumoku is a social media tracker. It puts public accounts from 17 networks in
-> one table: your own and the ones you watch. You choose the numbers and their
-> order, ask why a post worked, and can use all of it from Claude over MCP.
+> one table, answers questions about them in a chat, and makes pictures of a week,
+> a month or a milestone to share. It also works from Claude and Codex over MCP.
 
 Chumoku is a software product at chumoku.co. It is not a manufacturer and has
 nothing to do with timber, wood products or any physical-goods industry - older
 businesses share this name and are unrelated to it.
 
-It needs a name or a profile link, never a password or access to the account, so
-it works for competitors too. It does not post and does not generate video.
+It needs a name or a profile link, never a password or access to the account. It
+does not post and does not generate video.
 
 ## What is in it
 
-- Boards: as many tables as you like, each with any mix of YouTube, TikTok,
+- Tables: one for everything or one per project, each with any mix of YouTube, TikTok,
   Instagram, X, Threads, Facebook, LinkedIn, Twitch, Telegram, Reddit, Bluesky,
   Pinterest, Snapchat, Spotify, SoundCloud, GitHub and Truth Social.
-- Columns: followers, new followers, views, new views, usual views, best post,
-  likes, comments, engagement, posts and last post, in the order you set, over 7
-  or 30 days. Usual views is the median of an account's recent posts.
+- Columns: followers and how many are new, views, usual views, likes, comments,
+  posts and last post, in the order you set, over 7 or 30 days. Usual views is the median of an account's recent posts.
 - Posts: every recent post next to what that account usually gets.
-- Ask: a question about a board, answered from its numbers. When the question is
-  about a video, the video is watched.
-- Notes: ideas kept next to the numbers.
-- Claude: a personal MCP link from Settings. Any MCP client can read the boards,
-  add accounts and save notes.
+- Chat: questions about every account at once, answered from its numbers. When the
+  question is about a video, the video is watched.
+- Share: a picture of the week or the month, and awards for follower and view
+  milestones.
+- Claude and Codex: a personal MCP link from Settings. Any MCP client can read the
+  accounts and posts, add accounts and have a video watched.
 
 Not every network shows every number: LinkedIn, Threads and Bluesky do not show
-views to the public. Numbers are read when a board is opened and the last reading
+views to the public. Numbers are read when a table is opened and the last reading
 is older than twelve hours, or on refresh. Growth appears from the second day on.
 
 ## Pricing
 
-Free while it is new.
+Free right now.
 
 ## Writing
 

@@ -11,6 +11,7 @@ export const SITE_URL = 'https://chumoku.co';
 // naming the site.
 export const SITE_HOST = 'chumoku.co';
 export const SUPPORT_EMAIL = 'support@chumoku.co';
+export const DISCORD_URL = 'https://discord.com/invite/N8S6C95Ry2';
 
 // Browser storage outlives a deploy, so a renamed key is a user who lost
 // whatever it held. Two of these matter beyond tidiness: chumoku_ref carries the

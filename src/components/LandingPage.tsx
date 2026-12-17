@@ -1,19 +1,21 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   AltArrowDownOutlineIcon as ChevronDown, AltArrowRightOutlineIcon as ChevronRight, CloseCircleOutlineIcon as X,
   HamburgerMenuOutlineIcon as Menu, LetterOutlineIcon as Mail,
 } from '@solar-icons/react';
-import { SUPPORT_EMAIL } from '../lib/brand';
+import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
+import { CARD, drawRecap } from '../lib/cards';
 import { DEMO_ACCOUNTS, DEMO_ANSWER, DEMO_DATE, DEMO_QUESTION } from '../lib/demo';
 import { FAQS } from '../lib/faq';
 import { NETWORKS, NETWORK_IDS, type Board } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
-import { Prose } from './AskBoard';
+import { Prose } from './Prose';
 import { AuthModal } from './AuthModal';
 import { BoardTable } from './BoardView';
-import { Claude } from './BrandIcons';
+import { Claude, Codex } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { Seg } from './Page';
+import { Medal } from './Share';
 
 // One column and one gutter, the same pair the app uses.
 const SECTION = 'w-full max-w-5xl mx-auto px-5 sm:px-8';
@@ -26,7 +28,7 @@ const SOCIALS = [
   { label: 'Instagram', href: 'https://www.instagram.com/chumokuhq/' },
   { label: 'TikTok', href: 'https://www.tiktok.com/@chumokuhq' },
 ];
-const navLinks = [{ label: 'Ask', id: 'ask' }, { label: 'Claude', id: 'claude' }, { label: 'FAQ', id: 'faq' }];
+const navLinks = [{ label: 'Chat', id: 'chat' }, { label: 'Share', id: 'share' }, { label: 'Claude and Codex', id: 'claude' }, { label: 'FAQ', id: 'faq' }];
 
 export function LandingPage() {
   const [authModal, setAuthModal] = useState<null | 'login' | 'signup'>(null);
@@ -150,13 +152,24 @@ export function LandingPage() {
           </div>
         </header>
 
-        {/* ── Ask ──────────────────────────────────────────────────────────── */}
-        <section id="ask" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>
+        {/* ── Chat ──────────────────────────────────────────────────────────── */}
+        <section id="chat" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>
           <h2 className="display mb-8 sm:mb-10">Ask why it worked.</h2>
           <div className="plate p-5 sm:p-8">
             <p className="text-[15px] font-medium mb-3">{DEMO_QUESTION}</p>
             <p className="flex items-center gap-2 text-[13px] mb-4" style={{ color: 'var(--text-muted)' }}><NetworkIcon network="tiktok" className="w-3.5 h-3.5" />Watched the video</p>
             <Prose text={DEMO_ANSWER} />
+          </div>
+        </section>
+
+        {/* ── Share: the picture the app makes, drawn here from the same table ── */}
+        <section id="share" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>
+          <h2 className="display mb-8 sm:mb-10">Your month, ready to post.</h2>
+          <div className="grid gap-8 sm:grid-cols-2 items-center">
+            <DemoCard />
+            <div className="grid grid-cols-2 gap-6 justify-items-center mx-auto">
+              {[1e3, 1e4, 1e5, 1e6].map(n => <Medal key={n} award={{ n, word: 'followers', account: null, at: '' }} onClick={() => setAuthModal('signup')} />)}
+            </div>
           </div>
         </section>
 
@@ -167,16 +180,17 @@ export function LandingPage() {
               <img src="/chumoku-mark.png" alt="Chumoku" className="h-9 w-auto" />
               <span className="text-[20px]" style={{ color: 'var(--text-faint)' }}>+</span>
               <Claude className="w-10 h-10" style={{ color: '#D97757' }} />
+              <Codex className="w-9 h-9" />
             </div>
-            <h2 className="display text-center text-balance">Your boards in Claude.</h2>
+            <h2 className="display text-center text-balance">Also in Claude and Codex.</h2>
             <div className="max-w-lg mx-auto mt-9 space-y-3.5">
-              <p className="ml-auto w-fit max-w-[85%] px-4 py-2 rounded-[var(--r-sm)] text-[14px]" style={{ background: 'rgba(255,255,255,0.09)' }}>What did Duolingo do that beat its usual? Save it to my notes.</p>
+              <p className="ml-auto w-fit max-w-[85%] px-4 py-2 rounded-[var(--r-sm)] text-[14px]" style={{ background: 'rgba(255,255,255,0.09)' }}>What did Duolingo do that beat its usual? Watch it.</p>
               <div className="space-y-1">
-                {['Get boards', 'Get posts', 'Save a note'].map(t => (
+                {['Get accounts', 'Get posts', 'Watch video'].map(t => (
                   <p key={t} className="flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--text-muted)' }}><span className="w-1 h-1 rounded-full" style={{ background: '#D97757' }} />{t}</p>
                 ))}
               </div>
-              <p className="text-[15px] leading-relaxed">The classroom post: 3.9M views against a usual 372K. It is in your notes.</p>
+              <p className="text-[15px] leading-relaxed">The classroom post: 3.9M views against a usual 372K. It opens on Duo in a school uniform and pink pigtails, then runs through four anime outfits.</p>
             </div>
           </div>
         </section>
@@ -220,15 +234,16 @@ export function LandingPage() {
 
             {[
               { head: 'Product', links: [
-                { label: 'Ask', onClick: () => scrollTo('ask') },
-                { label: 'Claude', onClick: () => scrollTo('claude') },
+                { label: 'Chat', onClick: () => scrollTo('chat') },
+                { label: 'Share', onClick: () => scrollTo('share') },
+                { label: 'Claude and Codex', onClick: () => scrollTo('claude') },
                 { label: 'FAQ', onClick: () => scrollTo('faq') },
               ] },
               // Linked from the most-crawled page on purpose: a page nothing
               // links to is a page a crawler reaches late or never.
               { head: 'Resources', links: [
                 { label: 'Blog', href: '/blog' },
-                { label: 'Discord', href: 'https://discord.com/invite/N8S6C95Ry2', external: true },
+                { label: 'Discord', href: DISCORD_URL, external: true },
               ] },
               { head: 'Company', links: [
                 { label: 'Contact', href: `mailto:${SUPPORT_EMAIL}` },
@@ -293,7 +308,7 @@ export function LandingPage() {
 // The table from the app, not a picture of it: it sorts, drags and switches
 // periods. The numbers are a reading of these accounts, dated.
 function LiveBoard({ onOpen }: { onOpen: () => void }) {
-  const [board, setBoard] = useState<Board>({ id: 'demo', name: 'Brands', columns: ['followers', 'views', 'usual', 'best', 'likes'], sort: null, period: 30, accounts: DEMO_ACCOUNTS.map(a => a.id) });
+  const [board, setBoard] = useState<Board>({ id: 'demo', name: 'Brands', columns: ['followers', 'views', 'usual', 'likes'], sort: null, period: 30, accounts: DEMO_ACCOUNTS.map(a => a.id) });
   const accounts = board.accounts.map(id => DEMO_ACCOUNTS.find(a => a.id === id)!);
   return (
     <>
@@ -305,6 +320,12 @@ function LiveBoard({ onOpen }: { onOpen: () => void }) {
       <p className="text-[12px] mt-3" style={{ color: 'var(--text-faint)' }}>Public numbers, {DEMO_DATE}</p>
     </>
   );
+}
+
+function DemoCard() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { if (canvas.current) drawRecap(canvas.current, 'Brands', DEMO_ACCOUNTS, 30, Date.parse(DEMO_DATE)).catch(() => {}); }, []);
+  return <canvas ref={canvas} width={CARD.w} height={CARD.h} className="w-full max-w-[360px] mx-auto h-auto rounded-[var(--r-lg)]" style={{ border: '1px solid var(--line)' }} role="img" aria-label="A month of the Brands table as a picture" />;
 }
 
 function FAQSection() {

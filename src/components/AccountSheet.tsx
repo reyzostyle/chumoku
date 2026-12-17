@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRightUpOutlineIcon as Out, BookmarkOutlineIcon as Bookmark, ChatRoundLineOutlineIcon as Why, CloseCircleOutlineIcon as Close } from '@solar-icons/react';
-import { NETWORKS, ago, picture, shortNumber, shownHandle, tracker, type Account, type Post } from '../lib/tracker';
+import { ArrowRightUpOutlineIcon as Out, ChatRoundLineOutlineIcon as Why, CloseCircleOutlineIcon as Close } from '@solar-icons/react';
+import { NETWORKS, ago, picture, count, shownHandle, tracker, type Account, type Post } from '../lib/tracker';
 import { Avatar, openProfile } from './BoardView';
-import { Check } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { Button, Seg, Skeleton } from './Page';
 
 // One account up close: how its followers moved and every post that was read,
 // each against what this account usually gets.
-export function AccountSheet({ account: a, onClose, onWhy, onKeep }: {
-  account: Account; onClose: () => void; onWhy: (post: Post) => void; onKeep: (post: Post) => Promise<void>;
+export function AccountSheet({ account: a, onClose, onWhy }: {
+  account: Account; onClose: () => void; onWhy: (post: Post) => void;
 }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState('');
@@ -38,7 +37,7 @@ export function AccountSheet({ account: a, onClose, onWhy, onKeep }: {
           <div className="min-w-0 flex-1">
             <p className="t-heading truncate">{a.name || shownHandle(a.network, a.handle)}</p>
             <p className="text-[13px] truncate" style={{ color: 'var(--text-muted)' }}>
-              {[shownHandle(a.network, a.handle) || NETWORKS[a.network].name, a.followers != null && `${shortNumber(a.followers)} followers`].filter(Boolean).join(' · ')}
+              {[shownHandle(a.network, a.handle) || NETWORKS[a.network].name, a.followers != null && `${count(a.followers)} followers`].filter(Boolean).join(' · ')}
             </p>
           </div>
           <a className="icon-btn" href={openProfile(a)} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${NETWORKS[a.network].name}`} title={`Open on ${NETWORKS[a.network].name}`}><Out className="w-4 h-4" /></a>
@@ -56,15 +55,14 @@ export function AccountSheet({ account: a, onClose, onWhy, onKeep }: {
         {error ? <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>{error}</p>
           : !list ? <div className="space-y-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>
           : !list.length ? <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>{a.problem === 'private' ? 'This account is private, so its posts are not visible.' : 'No posts to show.'}</p>
-          : list.map(p => <PostRow key={p.id} post={p} account={a} onWhy={onWhy} onKeep={onKeep} />)}
+          : list.map(p => <PostRow key={p.id} post={p} account={a} onWhy={onWhy} />)}
       </aside>
     </div>
   );
 }
 
-function PostRow({ post: p, account: a, onWhy, onKeep }: { post: Post; account: Account; onWhy: (p: Post) => void; onKeep: (p: Post) => Promise<void> }) {
+function PostRow({ post: p, account: a, onWhy }: { post: Post; account: Account; onWhy: (p: Post) => void }) {
   const [broken, setBroken] = useState(false);
-  const [kept, setKept] = useState(false);
   const usual = a.stats?.usual;
   const times = usual && p.views != null ? p.views / usual : null;
   return (
@@ -76,11 +74,11 @@ function PostRow({ post: p, account: a, onWhy, onKeep }: { post: Post; account: 
         <span className="min-w-0 flex-1">
           <span className="text-[14px] leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title || 'Untitled'}</span>
           <span className="block text-[12px] mt-1 tabular-nums truncate" style={{ color: 'var(--text-faint)' }}>
-            {[ago(Date.parse(p.at)), p.views != null && p.likes != null && `${shortNumber(p.likes)} likes`, p.comments != null && `${shortNumber(p.comments)} comments`].filter(Boolean).join(' · ')}
+            {[ago(Date.parse(p.at)), p.views != null && p.likes != null && `${count(p.likes)} likes`, p.comments != null && `${count(p.comments)} comments`].filter(Boolean).join(' · ')}
           </span>
         </span>
         <span className="text-right tabular-nums flex-shrink-0">
-          <span className="block text-[14px] font-medium">{p.views != null ? shortNumber(p.views) : p.likes != null ? `${shortNumber(p.likes)}` : '–'}</span>
+          <span className="block text-[14px] font-medium">{p.views != null ? count(p.views) : p.likes != null ? `${count(p.likes)}` : '–'}</span>
           <span className="block text-[12px]" style={{ color: times != null && times >= 1.5 ? 'var(--process)' : 'var(--text-faint)' }}>
             {times != null ? `${times >= 10 ? Math.round(times) : times.toFixed(1).replace(/\.0$/, '')}x` : p.views == null && p.likes != null ? 'likes' : ''}
           </span>
@@ -88,9 +86,6 @@ function PostRow({ post: p, account: a, onWhy, onKeep }: { post: Post; account: 
       </a>
       <span className="post-act">
         <button type="button" className="icon-btn" onClick={() => onWhy(p)} aria-label="Ask why it did this" title="Ask why it did this"><Why className="w-4 h-4" /></button>
-        <button type="button" className="icon-btn" disabled={kept} onClick={async () => { await onKeep(p); setKept(true); }} aria-label="Save to notes" title={kept ? 'In notes' : 'Save to notes'}>
-          {kept ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
-        </button>
       </span>
     </div>
   );
@@ -111,7 +106,7 @@ function Followers({ account: a }: { account: Account }) {
   return (
     <div className="mb-8">
       <p className="text-[13px] mb-3" style={{ color: 'var(--text-muted)' }}>
-        <span className="tabular-nums" style={{ color: gained > 0 ? 'var(--process)' : 'var(--text)' }}>{gained > 0 ? '+' : gained < 0 ? '−' : ''}{shortNumber(Math.abs(gained))}</span> followers since {date(days[0][0])}
+        <span className="tabular-nums" style={{ color: gained > 0 ? 'var(--process)' : 'var(--text)' }}>{gained > 0 ? '+' : gained < 0 ? '−' : ''}{count(Math.abs(gained))}</span> followers since {date(days[0][0])}
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[72px]" role="img" aria-label={`Followers went from ${days[0][1]} to ${days[days.length - 1][1]}`}>
         <path d={days.map((d, i) => `${i ? 'L' : 'M'}${x(d[0]).toFixed(1)} ${y(d[1]).toFixed(1)}`).join('')} fill="none" stroke="var(--text)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
@@ -120,12 +115,12 @@ function Followers({ account: a }: { account: Account }) {
   );
 }
 
-export function Confirm({ text, yes, onYes, onNo }: { text: string; yes: string; onYes: () => void; onNo: () => void }) {
+export function Confirm({ text, yes, no = 'Cancel', onYes, onNo }: { text: string; yes: string; no?: string; onYes: () => void; onNo: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p className="text-[14px] w-full" style={{ color: 'var(--text)' }}>{text}</p>
       <Button size="sm" variant="primary" onClick={onYes}>{yes}</Button>
-      <Button size="sm" variant="ghost" onClick={onNo}>Cancel</Button>
+      <Button size="sm" variant="ghost" onClick={onNo}>{no}</Button>
     </div>
   );
 }

@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AddCircleOutlineIcon as Plus, NotesOutlineIcon as Notes, SettingsOutlineIcon as Settings, Widget5OutlineIcon as Boards, WidgetOutlineIcon as Mark } from '@solar-icons/react';
-import { NETWORKS, tracker, type Account, type Board, type Note, type Post, type Target, type TrackerState } from '../lib/tracker';
+import { AddCircleOutlineIcon as Plus, ChatRoundLineOutlineIcon as Chat, CloseCircleOutlineIcon as Close, SettingsOutlineIcon as Settings, Widget5OutlineIcon as Boards, WidgetOutlineIcon as Mark } from '@solar-icons/react';
+import { NETWORKS, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
 import { AccountSheet } from './AccountSheet';
-import type { Exchange } from './AskBoard';
-import { BoardView, type BoardActions } from './BoardView';
-import { NotesView } from './NotesView';
+import { BoardView, cardName, type BoardActions } from './BoardView';
+import { ChatView } from './ChatView';
+import { newsOf, type News } from '../lib/news';
+import { Overview } from './Overview';
 import { SettingsView } from './SettingsView';
+import { Share, type Shared } from './Share';
 import { Button, Loading, Page } from './Page';
 
-// The whole product after signing in (2026-12-17): boards of accounts, notes and
-// settings. The address holds where you are (#/b/<id>, #/notes, #/settings), so
-// Back and a reload both do what they should.
+// The whole product after signing in (2026-12-17): tables of accounts, a chat
+// about them and settings. The address holds where you are (#/b/<id>, #/all,
+// #/chat, #/settings), so Back and a reload both do what they should.
 
-type Place = { at: 'board'; id: string | null } | { at: 'notes' } | { at: 'settings' };
+type Place = { at: 'board'; id: string | null } | { at: 'all' | 'chat' | 'settings' };
 const readPlace = (): Place => {
   const [, at, id] = window.location.hash.split('/');
-  return at === 'notes' || at === 'settings' ? { at } : { at: 'board', id: id ?? null };
+  return at === 'all' || at === 'chat' || at === 'settings' ? { at } : { at: 'board', id: id ?? null };
 };
 const go = (hash: string) => { window.location.hash = hash; };
 
@@ -31,15 +33,26 @@ export function TrackerApp() {
   const [reading, setReading] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [account, setAccount] = useState<string | null>(null);
-  const [threads, setThreads] = useState<Record<string, Exchange[]>>({});
-  const [asking, setAsking] = useState<{ board: string; q: string } | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [unanswered, setUnanswered] = useState<{ q: string; why: string } | null>(null);
+  const [share, setShare] = useState<Shared | null>(null);
+  const [dropped, setDropped] = useState(0);   // only so that a dismissed line goes away
   const main = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     setError('');
-    try { setData(await tracker<TrackerState>('open', {}, 'Could not open your boards.')); } catch (e) { setError((e as Error).message); }
+    try { setData(await tracker<TrackerState>('open', {}, 'Could not open your tables.')); } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  // Back from paying: the plan changes when Stripe tells the server, which can
+  // be a moment after the person is already here.
+  const paid = useRef(new URLSearchParams(window.location.search).has('checkout') ? 6 : 0);
+  useEffect(() => {
+    if (!data || !paid.current) return;
+    if (data.plan.name === 'pro') { paid.current = 0; window.history.replaceState(null, '', `/${window.location.hash}`); setToast('You have Pro'); return; }
+    const t = setTimeout(() => { paid.current--; load(); }, 2000);
+    return () => clearTimeout(t);
+  }, [data, load]);
   useEffect(() => {
     const on = () => { setPlace(readPlace()); setAccount(null); main.current?.scrollTo(0, 0); };
     window.addEventListener('hashchange', on);
@@ -92,27 +105,20 @@ export function TrackerApp() {
 
   const newBoard = async () => {
     try {
-      const b = await tracker<Board>('board.new', { name: data?.boards.length ? 'New board' : 'My accounts' });
+      const b = await tracker<Board>('board.new', { name: data?.boards.length ? 'New table' : 'My accounts' });
       patch(d => ({ ...d, boards: [...d.boards, b] }));
       go(`#/b/${b.id}`);
     } catch (e) { setToast((e as Error).message); }
   };
 
-  const ask = async (b: Board, q: string) => {
-    setAsking({ board: b.id, q });
-    const before = threads[b.id] ?? [];
-    let next: Exchange;
-    try { next = { q, a: (await tracker<{ answer: string }>('ask', { board: b.id, question: q, earlier: before.filter(x => !x.failed) }, 'No answer came back. Try again.')).answer }; }
-    catch (e) { next = { q, a: (e as Error).message, failed: true }; }
-    setThreads(t => ({ ...t, [b.id]: [...(t[b.id] ?? []), next] }));
-    setAsking(null);
-  };
-
-  const saveNote = async (note: { id?: string; text: string; url?: string }) => {
+  const ask = async (q: string) => {
+    setAsking(q);
+    setUnanswered(null);
     try {
-      const saved = await tracker<Note>('note.save', note, 'The note was not saved.');
-      patch(d => ({ ...d, notes: note.id ? d.notes.map(n => (n.id === saved.id ? saved : n)) : [saved, ...d.notes] }));
-    } catch (e) { setToast((e as Error).message); throw e; }
+      const x = await tracker<Exchange>('chat', { question: q }, 'No answer came back. Try again.');
+      patch(d => ({ ...d, chat: [...d.chat, x], plan: { ...d.plan, messages: d.plan.messages + 1 } }));
+    } catch (e) { setUnanswered({ q, why: (e as Error).message }); }
+    setAsking(null);
   };
 
   const actions = (b: Board): BoardActions => ({
@@ -127,8 +133,7 @@ export function TrackerApp() {
     drop: id => { patch(d => ({ ...d, boards: d.boards.map(x => (x.id === b.id ? { ...x, accounts: x.accounts.filter(y => y !== id) } : x)) })); attempt(tracker('remove', { board: b.id, account: id })); },
     refresh: () => read(b.accounts, true),
     open: setAccount,
-    ask: q => { ask(b, q); },
-    keep: text => saveNote({ text }),
+    share: setShare,
   });
 
   if (!data) {
@@ -139,44 +144,55 @@ export function TrackerApp() {
     );
   }
 
+  const news = dropped >= 0 && board && !reading.size ? newsOf(onBoard, data.events) : null;
+  const openNews = (n: News) => { setShare(n.award ? { award: n.award } : { recap: n.recap!, name: cardName(board!, onBoard), accounts: onBoard }); n.seen(); setDropped(x => x + 1); };
   const sheet = account ? data.accounts.find(a => a.id === account) : null;
   const here = board ? `#/b/${board.id}` : '#/';
   return (
     <div className="app">
       <aside className="rail">
         <a href="#/" className="rail-brand"><Mark className="w-4 h-4" />Chumoku</a>
-        <nav aria-label="Boards" className="flex-1 overflow-y-auto">
+        <nav aria-label="Tables" className="flex-1 overflow-y-auto">
+          {data.boards.length > 1 && <a href="#/all" className="rail-link" aria-current={place.at === 'all' ? 'page' : undefined}>Everything</a>}
           {data.boards.map(b => <a key={b.id} href={`#/b/${b.id}`} className="rail-link" aria-current={board?.id === b.id ? 'page' : undefined}><span className="truncate">{b.name}</span></a>)}
-          <button type="button" className="rail-link" data-quiet="true" onClick={newBoard}><Plus className="w-4 h-4" />New board</button>
+          <button type="button" className="rail-link" data-quiet="true" onClick={newBoard}><Plus className="w-4 h-4" />New table</button>
         </nav>
         <nav aria-label="More" className="rail-foot">
-          <a href="#/notes" className="rail-link" aria-current={place.at === 'notes' ? 'page' : undefined}><Notes className="w-4 h-4" />Notes</a>
+          <a href="#/chat" className="rail-link" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-4 h-4" />Chat</a>
           <a href="#/settings" className="rail-link" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-4 h-4" />Settings</a>
         </nav>
       </aside>
 
       <main ref={main} className="app-main">
-        {/* On a phone the boards are a strip above the page. */}
-        {place.at === 'board' && (
-          <nav aria-label="Boards" className="strip">
+        {/* On a phone the tables are a strip above the page. */}
+        {(place.at === 'board' || place.at === 'all') && (
+          <nav aria-label="Tables" className="strip">
+            {data.boards.length > 1 && <a href="#/all" className="chip" data-on={place.at === 'all'}>Everything</a>}
             {data.boards.map(b => <a key={b.id} href={`#/b/${b.id}`} className="chip" data-on={board?.id === b.id}>{b.name}</a>)}
-            <button type="button" className="chip" onClick={newBoard} aria-label="New board"><Plus className="w-3.5 h-3.5" /></button>
+            <button type="button" className="chip" onClick={newBoard} aria-label="New table"><Plus className="w-3.5 h-3.5" /></button>
           </nav>
         )}
-        {place.at === 'notes' ? <NotesView notes={data.notes} onSave={saveNote} onDelete={id => { patch(d => ({ ...d, notes: d.notes.filter(n => n.id !== id) })); attempt(tracker('note.delete', { id })); }} />
-          : place.at === 'settings' ? <SettingsView connectedAt={data.connectedAt} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
+        {news && place.at === 'board' && (
+          <div className="news">
+            <p>{news.text}</p>
+            <Button size="sm" variant="secondary" onClick={() => openNews(news)}>{news.award ? 'Share' : 'See it'}</Button>
+            <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => { news.seen(); setDropped(x => x + 1); }}><Close className="w-4 h-4" /></button>
+          </div>
+        )}
+        {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
+          : place.at === 'settings' ? <SettingsView data={data} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
+          : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} />
           : board ? (
             <BoardView
-              board={board} accounts={onBoard} reading={reading} failed={failed} thread={threads[board.id] ?? []}
-              asking={asking?.board === board.id ? asking.q : null} act={actions(board)}
+              board={board} accounts={onBoard} events={data.events} reading={reading} failed={failed} act={actions(board)}
             />
-          ) : <Page><Button variant="primary" className="self-start" onClick={newBoard}>New board</Button></Page>}
+          ) : <Page><Button variant="primary" className="self-start" onClick={newBoard}>New table</Button></Page>}
       </main>
 
       <nav className="dock" aria-label="Main">
         <div>
-          <a href={here} aria-current={place.at === 'board' ? 'page' : undefined}><Boards className="w-5 h-5" />Boards</a>
-          <a href="#/notes" aria-current={place.at === 'notes' ? 'page' : undefined}><Notes className="w-5 h-5" />Notes</a>
+          <a href={here} aria-current={place.at === 'board' || place.at === 'all' ? 'page' : undefined}><Boards className="w-5 h-5" />Accounts</a>
+          <a href="#/chat" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-5 h-5" />Chat</a>
           <a href="#/settings" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-5 h-5" />Settings</a>
         </div>
       </nav>
@@ -185,13 +201,12 @@ export function TrackerApp() {
         <AccountSheet
           account={sheet} onClose={() => setAccount(null)}
           onWhy={(p: Post) => {
-            setAccount(null);
-            ask(board, `Why did "${p.title.slice(0, 80) || 'this post'}" on ${NETWORKS[sheet.network].name} (${p.at.slice(0, 10)}) do the way it did?${p.video ? ' Watch it.' : ''}`);
-            setTimeout(() => main.current?.scrollTo({ top: main.current.scrollHeight, behavior: 'smooth' }), 60);
+            go('#/chat');
+            ask(`Why did "${p.title.slice(0, 80) || 'this post'}" on ${NETWORKS[sheet.network].name} (${p.at.slice(0, 10)}) do the way it did?${p.video ? ' Watch it.' : ''}`);
           }}
-          onKeep={p => saveNote({ text: p.title || 'Untitled', url: p.url })}
         />
       )}
+      {share && <Share what={share} onClose={() => setShare(null)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

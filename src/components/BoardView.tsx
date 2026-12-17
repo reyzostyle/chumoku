@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AddCircleOutlineIcon as Plus, AltArrowDownOutlineIcon as Down, CloseCircleOutlineIcon as Close,
-  RefreshOutlineIcon as Spin, TrashBinMinimalisticOutlineIcon as Trash, TuningOutlineIcon as Tune,
+  RefreshOutlineIcon as Spin, ShareOutlineIcon as ShareIcon, TrashBinMinimalisticOutlineIcon as Trash, TuningOutlineIcon as Tune,
 } from '@solar-icons/react';
 import {
-  COLUMNS, COLUMN_IDS, NETWORKS, ago, cell, cellText, picture, profileUrl, shortNumber, shownHandle, sortAccounts,
-  type Account, type Board, type Column, type Target,
+  COLUMNS, COLUMN_IDS, NETWORKS, ago, cell, cellText, gain, mark, picture, profileUrl, shown, shownHandle, signed, sortAccounts, totals,
+  type Account, type Board, type Column, type Period, type Target, type TrackerEvent,
 } from '../lib/tracker';
 import { Check } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { AddAccounts } from './AddAccounts';
-import { AskBoard, type Exchange } from './AskBoard';
 import { useReorder } from './Reorder';
-import { Button, Collapse, Page, Seg } from './Page';
+import { Button, Collapse, Page, Section, Seg } from './Page';
+import { Medal, type Shared } from './Share';
+import type { Award } from '../lib/cards';
 
 export interface BoardActions {
   save: (change: Partial<Pick<Board, 'name' | 'columns' | 'sort' | 'period' | 'accounts'>>) => void;
@@ -21,15 +22,11 @@ export interface BoardActions {
   drop: (account: string) => void;
   refresh: () => void;
   open: (account: string) => void;
-  ask: (question: string) => void;
-  keep: (text: string) => Promise<void>;
+  share: (what: Shared) => void;
 }
 
-const TOTALS: Column[] = ['followers', 'gained', 'views', 'gainedViews', 'likes', 'comments', 'posts'];
-
-export function BoardView({ board, accounts, reading, failed, thread, asking, act }: {
-  board: Board; accounts: Account[]; reading: Set<string>; failed: Set<string>;
-  thread: Exchange[]; asking: string | null; act: BoardActions;
+export function BoardView({ board, accounts, events, reading, failed, act }: {
+  board: Board; accounts: Account[]; events: TrackerEvent[]; reading: Set<string>; failed: Set<string>; act: BoardActions;
 }) {
   const [adding, setAdding] = useState(false);
   const busy = accounts.some(a => reading.has(a.id));
@@ -41,7 +38,10 @@ export function BoardView({ board, accounts, reading, failed, thread, asking, ac
   return (
     <Page>
       <header className="mb-6 sm:mb-8">
-        <Title key={board.id} name={board.name} onSave={name => act.save({ name })} />
+        <div className="flex items-center gap-4">
+          <div className="flex-1 min-w-0"><Title key={board.id} name={board.name} onSave={name => act.save({ name })} /></div>
+          {accounts.length > 0 && <Button variant="primary" size="sm" disabled={oldest == null} onClick={() => act.share({ recap: board.period, name: cardName(board, accounts), accounts })}><ShareIcon className="w-3.5 h-3.5" />Share</Button>}
+        </div>
         {accounts.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 mt-4">
             <Seg<'7' | '30'> options={[{ id: '7', label: <>7<span className="sm:hidden">d</span><span className="hidden sm:inline"> days</span></> }, { id: '30', label: <>30<span className="sm:hidden">d</span><span className="hidden sm:inline"> days</span></> }]} value={board.period === 7 ? '7' : '30'} onChange={v => act.save({ period: v === '7' ? 7 : 30 })} />
@@ -55,7 +55,8 @@ export function BoardView({ board, accounts, reading, failed, thread, asking, ac
 
       {accounts.length === 0 ? (
         <div className="plate p-5 sm:p-6"><AddAccounts onAdd={act.add} /></div>
-      ) : (
+      ) : (<>
+        <Stats accounts={accounts} period={board.period} />
         <div className="plate">
           <BoardTable board={board} accounts={accounts} reading={reading} failed={failed} act={act} />
           <div style={{ borderTop: '1px solid var(--line)' }}>
@@ -67,10 +68,47 @@ export function BoardView({ board, accounts, reading, failed, thread, asking, ac
             </Collapse>
           </div>
         </div>
-      )}
-
-      {accounts.length > 0 && <AskBoard key={board.id} thread={thread} asking={asking} onAsk={act.ask} onKeep={act.keep} />}
+        <Awards accounts={accounts} events={events} onShare={award => act.share({ award })} />
+      </>)}
     </Page>
+  );
+}
+
+// A picture is about a person, so the default name gives way to theirs.
+export const cardName = (board: Board, accounts: Account[]) =>
+  (board.name === 'My accounts' ? accounts.find(a => a.name)?.name : null) ?? board.name;
+
+export function Stats({ accounts, period }: { accounts: Account[]; period: Period }) {
+  const t = totals(accounts, period);
+  return (
+    <dl className="stats">
+      <div><dt>Followers</dt><dd>{shown(t.followers)}{!!t.gained && <span className="tt-gain" data-up={t.gained > 0}>{signed(t.gained)}</span>}</dd></div>
+      <div><dt>Views</dt><dd>{shown(t.views)}</dd></div>
+      <div><dt>Posts</dt><dd>{shown(t.posts)}</dd></div>
+    </dl>
+  );
+}
+
+// The highest mark each account has passed, and the one they passed together.
+function Awards({ accounts, events, onShare }: { accounts: Account[]; events: TrackerEvent[]; onShare: (award: Award) => void }) {
+  const list = useMemo(() => {
+    const out: Award[] = [];
+    for (const account of accounts) {
+      for (const word of ['followers', 'views'] as const) {
+        const e = events.filter(x => x.account_id === account.id && x.kind === word).sort((x, y) => y.n - x.n)[0];
+        if (e) out.push({ n: e.n, word, account, title: e.post?.title, at: e.at });
+      }
+    }
+    out.sort((x, y) => y.n - x.n);
+    const together = accounts.length > 1 ? mark(totals(accounts, 30).followers.value ?? 0) : null;
+    if (together) out.unshift({ n: together, word: 'followers', account: null, at: new Date().toISOString() });
+    return out;
+  }, [accounts, events]);
+  if (!list.length) return null;
+  return (
+    <Section label="Awards">
+      <div className="medals">{list.map(a => <Medal key={`${a.account?.id}${a.word}`} award={a} onClick={() => onShare(a)} />)}</div>
+    </Section>
   );
 }
 
@@ -81,7 +119,7 @@ export function BoardTable({ board, accounts, reading, failed, act }: {
 }) {
   const rows = useMemo(() => sortAccounts(accounts, board), [accounts, board]);
   const drag = useReorder(rows.map(r => r.id), ids => act.save({ accounts: ids }));
-  const shown = drag.order.map(id => rows.find(r => r.id === id)).filter((a): a is Account => !!a);
+  const visible = drag.order.map(id => rows.find(r => r.id === id)).filter((a): a is Account => !!a);
   return (
     <div className="overflow-x-auto">
       <table className="tt">
@@ -101,13 +139,13 @@ export function BoardTable({ board, accounts, reading, failed, act }: {
           </tr>
         </thead>
         <tbody>
-          {shown.map(a => {
+          {visible.map(a => {
             const label = shownHandle(a.network, a.handle) || a.name || NETWORKS[a.network].name;
             return (
               <tr key={a.id} ref={drag.ref(a.id)} data-drag={drag.dragging === a.id} onClick={() => act.open(a.id)}>
                 <th scope="row">
                   <span className="flex items-center gap-3 min-w-0">
-                    {!board.sort && shown.length > 1 && <span className="tt-grip">{drag.handle(a.id, label)}</span>}
+                    {!board.sort && visible.length > 1 && <span className="tt-grip">{drag.handle(a.id, label)}</span>}
                     <Avatar account={a} />
                     <button type="button" className="min-w-0 text-left" onClick={e => { e.stopPropagation(); act.open(a.id); }}>
                       <span className="block text-[14px] font-medium truncate" style={{ color: 'var(--text)' }}>{a.name || label}</span>
@@ -125,20 +163,6 @@ export function BoardTable({ board, accounts, reading, failed, act }: {
             );
           })}
         </tbody>
-        {shown.length > 1 && (
-          <tfoot>
-            <tr>
-              <th scope="row">Total</th>
-              {board.columns.map(c => {
-                const known = TOTALS.includes(c) ? shown.map(a => cell(a, c, board.period)).filter(x => x.value != null) : [];
-                const sum = known.reduce((n, x) => n + x.value!, 0);
-                const plus = (c === 'gained' || c === 'gainedViews') && sum > 0 ? '+' : '';
-                return <td key={c}>{known.length ? `${plus}${shortNumber(sum).replace('-', '−')}${known.some(x => x.partial) ? '+' : ''}` : ''}</td>;
-              })}
-              {act.drop && <td />}
-            </tr>
-          </tfoot>
-        )}
       </table>
     </div>
   );
@@ -153,13 +177,13 @@ function Cells({ account: a, board, reading, failed }: { account: Account; board
     <>
       {board.columns.map(c => {
         if (reading && !a.synced_at) return <td key={c}><span className="sk inline-block h-3 w-12 rounded" /></td>;
-        if (a.problem === 'private' && c !== 'followers' && c !== 'gained') return <td key={c} style={{ color: 'var(--text-faint)' }}>{c === board.columns.find(x => x !== 'followers' && x !== 'gained') ? 'Private' : ''}</td>;
-        const { value, since } = cell(a, c, board.period);
-        const gain = c === 'gained' || c === 'gainedViews';
+        if (a.problem === 'private' && c !== 'followers') return <td key={c} style={{ color: 'var(--text-faint)' }}>{c === board.columns.find(x => x !== 'followers') ? 'Private' : ''}</td>;
+        const value = cell(a, c, board.period).value;
+        const won = c === 'followers' ? gain(a, board.period) : null;
         return (
-          <td key={c} title={gain ? (since ? `Since ${new Date(`${since}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'From the second day on') : c === 'followers' ? value?.toLocaleString('en-US') : undefined}
-            style={{ color: value == null ? 'var(--text-faint)' : gain && value > 0 ? 'var(--process)' : undefined }}>
+          <td key={c} title={c === 'followers' ? value?.toLocaleString('en-US') : undefined} style={{ color: value == null ? 'var(--text-faint)' : undefined }}>
             {cellText(a, c, board.period)}
+            {!!won?.value && <span className="tt-gain" data-up={won.value > 0} title={`Since ${new Date(`${won.since}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}>{signed(won.value)}</span>}
           </td>
         );
       })}
@@ -188,7 +212,7 @@ function Title({ name, onSave }: { name: string; onSave: (name: string) => void 
   return (
     <h1 className="t-title">
       <input
-        value={text} maxLength={60} aria-label="Board name" className="title-field" style={{ width: `${Math.max(4, text.length + 1)}ch` }}
+        value={text} maxLength={60} aria-label="Table name" className="title-field" style={{ width: `${Math.max(4, text.length + 1)}ch` }}
         onChange={e => setText(e.target.value)} onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setText(name); } }}
       />
@@ -234,7 +258,7 @@ function ColumnsMenu({ board, onSave, onDelete }: { board: Board; onSave: BoardA
           ))}
           <div className="mt-1.5 pt-1.5" style={{ borderTop: '1px solid var(--line)' }}>
             <button type="button" className="pop-row w-full" style={{ color: 'rgb(var(--danger-rgb))' }} onClick={() => (sure ? onDelete() : setSure(true))}>
-              <span className="flex items-center gap-2.5"><Trash className="w-4 h-4" />{sure ? 'Delete it for good?' : 'Delete board'}</span>
+              <span className="flex items-center gap-2.5"><Trash className="w-4 h-4" />{sure ? 'Delete it for good?' : 'Delete table'}</span>
             </button>
           </div>
         </div>

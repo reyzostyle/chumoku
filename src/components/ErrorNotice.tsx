@@ -1,9 +1,9 @@
+import { DISCORD_URL } from '../lib/brand';
 import { useState } from 'react';
 import { Collapse } from './Page';
 import { AltArrowDownOutlineIcon as ChevronDown, AltArrowUpOutlineIcon as ChevronUp, ChatRoundOutlineIcon as MessageCircle, CopyOutlineIcon as Copy } from '@solar-icons/react';
 import { Check } from './BrandIcons';
 
-const DISCORD_URL = 'https://discord.com/invite/N8S6C95Ry2';
 
 // For failures that are ours to fix (API/network/backend errors), not the
 // user's to read. The raw message is real information, but it's information
