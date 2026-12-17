@@ -13,6 +13,7 @@ export function Plans({ names = ['free', 'pro', 'unlimited'], current, busy, act
   names?: PlanName[]; current?: PlanName; busy?: PlanName | null; action: (plan: PlanName) => string; onPick: (plan: PlanName) => void;
 }) {
   return (
+    <>
     <div className="plans" data-count={names.length}>
       {names.map(n => (
         <div key={n} className="plan">
@@ -21,10 +22,11 @@ export function Plans({ names = ['free', 'pro', 'unlimited'], current, busy, act
           <ul>
             {HAS[n].map(h => <li key={h}><Check className="w-3.5 h-3.5" />{h}</li>)}
           </ul>
-          {n === 'unlimited' && <a href="/terms#fair-use" className="plan-fair">Within fair use</a>}
-          <Button variant={n === 'pro' ? 'primary' : 'secondary'} disabled={n === current || !!busy} onClick={() => onPick(n)}>{busy === n ? 'Opening' : n === current ? 'Your plan' : action(n)}</Button>
+          <Button variant="primary" disabled={n === current || !!busy} onClick={() => onPick(n)}>{busy === n ? 'Opening' : n === current ? 'Your plan' : action(n)}</Button>
         </div>
       ))}
     </div>
+    <p className="plan-fair">Unlimited is within <a href="/terms#fair-use">fair use</a></p>
+    </>
   );
 }

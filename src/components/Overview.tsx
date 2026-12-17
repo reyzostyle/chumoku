@@ -1,16 +1,17 @@
 import { count, shown, signed, totals, type Account, type Board } from '../lib/tracker';
 import { NetworkIcon } from './NetworkIcon';
 import { Page } from './Page';
-import { Stats } from './BoardView';
+import { Summary } from './Summary';
+import { TableTitle } from './TableTitle';
 
 // Several tables side by side: one row each, for whoever runs several projects.
-export function Overview({ boards, accounts }: { boards: Board[]; accounts: Account[] }) {
+export function Overview({ boards, accounts, onNew }: { boards: Board[]; accounts: Account[]; onNew: () => void }) {
   const of = (b: Board) => b.accounts.map(id => accounts.find(a => a.id === id)).filter((a): a is Account => !!a);
   const all = accounts.filter(a => boards.some(b => b.accounts.includes(a.id)));
   return (
     <Page>
-      <h1 className="t-title mb-8">Everything</h1>
-      <Stats accounts={all} period={30} />
+      <header className="mb-6 sm:mb-8"><TableTitle boards={boards} board={null} onNew={onNew} /></header>
+      <Summary accounts={all} period={30} />
       <div className="plate overflow-x-auto">
         <table className="tt">
           <thead><tr><th scope="col"><span className="sr-only">Table</span></th>{['Followers', 'Views', 'Likes', 'Posts'].map(h => <th key={h} scope="col"><span className="text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>{h}</span></th>)}</tr></thead>

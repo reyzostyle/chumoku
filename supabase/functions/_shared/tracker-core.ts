@@ -100,7 +100,8 @@ export interface Post {
 }
 
 export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; top?: Post | null; partial: boolean }
-export interface Stats { 7: Window; 30: Window; usual: number | null; last: string | null }
+// daily: day -> views and number of the posts that went up that day
+export interface Stats { 7: Window; 30: Window; usual: number | null; last: string | null; daily?: Record<string, [number, number]> }
 export type Period = 7 | 30;
 
 // day, followers, views gained that day
@@ -174,7 +175,13 @@ export function statsOf(posts: Post[], covers: string | null, now = Date.now()):
   // The middle of the last ten finished posts: a post younger than three days
   // is still collecting its views.
   const done = sorted.filter(p => p.views != null && now - Date.parse(p.at) >= 3 * DAY).slice(0, 10).map(p => p.views!);
-  return { 7: window(7), 30: window(30), usual: done.length >= 3 ? median(done) : null, last: sorted[0]?.at ?? null };
+  const daily: Record<string, [number, number]> = {};
+  for (const p of posts) {
+    if (p.views == null || Date.parse(p.at) < now - 31 * DAY) continue;
+    const d = p.at.slice(0, 10), [views, n] = daily[d] ?? [0, 0];
+    daily[d] = [views + p.views, n + 1];
+  }
+  return { 7: window(7), 30: window(30), usual: done.length >= 3 ? median(done) : null, last: sorted[0]?.at ?? null, daily };
 }
 
 // Views won since the last look: the growth of every post seen both times, and
@@ -243,6 +250,13 @@ export function totals(list: Account[], period: Period) {
     gained: gains.length ? gains.reduce((n, g) => n + g!.value, 0) : null,
     top: tops.sort((x, y) => score(y.post) - score(x.post))[0] ?? null,
   };
+}
+// Every day of the period in order, all accounts together. Null when there is
+// nothing to draw.
+export function dailyViews(list: Account[], period: Period, now = Date.now()) {
+  const days = Array.from({ length: period }, (_, i) => ({ day: new Date(now - (period - 1 - i) * DAY).toISOString().slice(0, 10), views: 0, posts: 0 }));
+  for (const d of days) for (const a of list) { const x = a.stats?.daily?.[d.day]; if (x) { d.views += x[0]; d.posts += x[1]; } }
+  return days.some(d => d.views) ? days : null;
 }
 // Under ten thousand every one of them counts, so the number is whole.
 export const count = (n: number) => (Math.abs(n) < 10_000 ? Math.round(n).toLocaleString('en-US') : shortNumber(n));

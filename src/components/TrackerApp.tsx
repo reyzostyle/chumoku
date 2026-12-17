@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AddCircleOutlineIcon as Plus, ChatRoundLineOutlineIcon as Chat, CloseCircleOutlineIcon as Close, SettingsOutlineIcon as Settings, Widget5OutlineIcon as Boards, WidgetOutlineIcon as Mark } from '@solar-icons/react';
+import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, Widget5OutlineIcon as Boards, WidgetOutlineIcon as Mark } from '@solar-icons/react';
 import { NETWORKS, PLANS, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
 import { AccountSheet } from './AccountSheet';
-import { BoardView, cardName, type BoardActions } from './BoardView';
+import { BoardView, type BoardActions } from './BoardView';
 import { ChatView } from './ChatView';
-import { newsOf, type News } from '../lib/news';
+import { newsOf } from '../lib/news';
 import { Overview } from './Overview';
 import { SettingsView } from './SettingsView';
 import { Share, type Shared } from './Share';
@@ -36,7 +36,6 @@ export function TrackerApp() {
   const [asking, setAsking] = useState<string | null>(null);
   const [unanswered, setUnanswered] = useState<{ q: string; why: string } | null>(null);
   const [share, setShare] = useState<Shared | null>(null);
-  const [dropped, setDropped] = useState(0);   // only so that a dismissed line goes away
   const main = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
@@ -134,6 +133,7 @@ export function TrackerApp() {
     refresh: () => read(b.accounts, true),
     open: setAccount,
     share: setShare,
+    create: newBoard,
   });
 
   if (!data) {
@@ -144,47 +144,31 @@ export function TrackerApp() {
     );
   }
 
-  const news = dropped >= 0 && board && !reading.size ? newsOf(onBoard, data.events) : null;
-  const openNews = (n: News) => { setShare(n.award ? { award: n.award } : { recap: n.recap!, name: cardName(board!, onBoard), accounts: onBoard }); n.seen(); setDropped(x => x + 1); };
   const sheet = account ? data.accounts.find(a => a.id === account) : null;
+  // Opening Settings is what marks it seen, so the sign goes as they arrive.
+  const { month, awards } = newsOf(data);
+  const isNew = (month || awards) && place.at !== 'settings';
   const here = board ? `#/b/${board.id}` : '#/';
   return (
     <div className="app">
       <aside className="rail">
         <a href="#/" className="rail-brand"><Mark className="w-4 h-4" />Chumoku</a>
-        <nav aria-label="Tables" className="flex-1 overflow-y-auto">
-          {data.boards.length > 1 && <a href="#/all" className="rail-link" aria-current={place.at === 'all' ? 'page' : undefined}>Everything</a>}
-          {data.boards.map(b => <a key={b.id} href={`#/b/${b.id}`} className="rail-link" aria-current={board?.id === b.id ? 'page' : undefined}><span className="truncate">{b.name}</span></a>)}
-          <button type="button" className="rail-link" data-quiet="true" onClick={newBoard}><Plus className="w-4 h-4" />New table</button>
-        </nav>
-        <nav aria-label="More" className="rail-foot">
+        <nav aria-label="Main" className="flex-1">
+          <a href={here} className="rail-link" aria-current={place.at === 'board' || place.at === 'all' ? 'page' : undefined}><Boards className="w-4 h-4" />Accounts</a>
           <a href="#/chat" className="rail-link" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-4 h-4" />Chat</a>
-          <a href="#/settings" className="rail-link" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-4 h-4" />Settings</a>
+        </nav>
+        <nav aria-label="More">
+          <a href="#/settings" className="rail-link" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-4 h-4" /><span className="flex-1">Settings</span>{isNew && <span className="new">New</span>}</a>
         </nav>
       </aside>
 
       <main ref={main} className="app-main">
-        {/* On a phone the tables are a strip above the page. */}
-        {(place.at === 'board' || place.at === 'all') && (
-          <nav aria-label="Tables" className="strip">
-            {data.boards.length > 1 && <a href="#/all" className="chip" data-on={place.at === 'all'}>Everything</a>}
-            {data.boards.map(b => <a key={b.id} href={`#/b/${b.id}`} className="chip" data-on={board?.id === b.id}>{b.name}</a>)}
-            <button type="button" className="chip" onClick={newBoard} aria-label="New table"><Plus className="w-3.5 h-3.5" /></button>
-          </nav>
-        )}
-        {news && place.at === 'board' && (
-          <div className="news">
-            <p>{news.text}</p>
-            <Button size="sm" variant="secondary" onClick={() => openNews(news)}>{news.award ? 'Share' : 'See it'}</Button>
-            <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => { news.seen(); setDropped(x => x + 1); }}><Close className="w-4 h-4" /></button>
-          </div>
-        )}
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
-          : place.at === 'settings' ? <SettingsView data={data} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
-          : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} />
+          : place.at === 'settings' ? <SettingsView data={data} onShare={setShare} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
+          : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} onNew={newBoard} />
           : board ? (
             <BoardView
-              board={board} accounts={onBoard} events={data.events} reading={reading} failed={failed} act={actions(board)}
+              boards={data.boards} board={board} accounts={onBoard} reading={reading} failed={failed} act={actions(board)}
             />
           ) : <Page><Button variant="primary" className="self-start" onClick={newBoard}>New table</Button></Page>}
       </main>
@@ -193,7 +177,7 @@ export function TrackerApp() {
         <div>
           <a href={here} aria-current={place.at === 'board' || place.at === 'all' ? 'page' : undefined}><Boards className="w-5 h-5" />Accounts</a>
           <a href="#/chat" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-5 h-5" />Chat</a>
-          <a href="#/settings" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-5 h-5" />Settings</a>
+          <a href="#/settings" aria-current={place.at === 'settings' ? 'page' : undefined}><span className="relative"><Settings className="w-5 h-5" />{isNew && <i className="new-dot" />}</span>Settings{isNew && <span className="sr-only">, new</span>}</a>
         </div>
       </nav>
 
