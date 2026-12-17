@@ -9,7 +9,7 @@ const { free, pro, unlimited } = PLANS;
 export const FAQS: { q: string; a: string }[] = [
   {
     q: 'What does Chumoku do?',
-    a: 'It puts all your social accounts in one table and answers questions about them. You see followers, views and posts together, chat about what works, and get pictures of your week and month to share.',
+    a: 'It puts all your social accounts in one table and answers questions about them. You see followers, views and posts together, what went up or down, and chat about what works.',
   },
   {
     q: 'Which networks work?',

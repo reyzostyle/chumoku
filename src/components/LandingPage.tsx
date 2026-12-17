@@ -1,11 +1,10 @@
-import { useEffect, useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import {
   AltArrowDownOutlineIcon as ChevronDown, AltArrowRightOutlineIcon as ChevronRight, CloseCircleOutlineIcon as X,
   HamburgerMenuOutlineIcon as Menu, LetterOutlineIcon as Mail,
 } from '@solar-icons/react';
 import { DISCORD_URL, SELLING, SUPPORT_EMAIL } from '../lib/brand';
-import { CARD, drawRecap } from '../lib/cards';
-import { DEMO_ACCOUNTS, DEMO_ANSWER, DEMO_DATE, DEMO_QUESTION } from '../lib/demo';
+import { DEMO_ACCOUNTS, DEMO_ANSWER, DEMO_DATE, DEMO_NOW, DEMO_QUESTION } from '../lib/demo';
 import { FAQS } from '../lib/faq';
 import { NETWORKS, NETWORK_IDS, PLANS, type Board } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
@@ -16,7 +15,6 @@ import { Claude, Codex } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { Seg } from './Page';
 import { Plans } from './Plans';
-import { Medal } from './Share';
 
 // One column and one gutter, the same pair the app uses.
 const SECTION = 'w-full max-w-5xl mx-auto px-5 sm:px-8';
@@ -29,7 +27,7 @@ const SOCIALS = [
   { label: 'Instagram', href: 'https://www.instagram.com/chumokuhq/' },
   { label: 'TikTok', href: 'https://www.tiktok.com/@chumokuhq' },
 ];
-const navLinks = [{ label: 'Chat', id: 'chat' }, { label: 'Share', id: 'share' }, { label: 'Claude and Codex', id: 'claude' }, ...(SELLING ? [{ label: 'Pricing', id: 'pricing' }] : []), { label: 'FAQ', id: 'faq' }];
+const navLinks = [{ label: 'Chat', id: 'chat' }, { label: 'Claude and Codex', id: 'claude' }, ...(SELLING ? [{ label: 'Pricing', id: 'pricing' }] : []), { label: 'FAQ', id: 'faq' }];
 
 export function LandingPage() {
   const [authModal, setAuthModal] = useState<null | 'login' | 'signup'>(null);
@@ -163,17 +161,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ── Share: the picture the app makes, drawn here from the same table ── */}
-        <section id="share" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>
-          <h2 className="display mb-8 sm:mb-10">Your month, ready to post.</h2>
-          <div className="grid gap-8 sm:grid-cols-2 items-center">
-            <DemoCard />
-            <div className="grid grid-cols-2 gap-6 justify-items-center mx-auto">
-              {[1e3, 1e4, 1e5, 1e6].map(n => <Medal key={n} award={{ n, word: 'followers', account: null, at: '' }} onClick={() => setAuthModal('signup')} />)}
-            </div>
-          </div>
-        </section>
-
         {/* ── Claude ───────────────────────────────────────────────────────── */}
         <section id="claude" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>
           <div className="claude-panel px-5 py-10 sm:px-12 sm:py-14">
@@ -243,7 +230,6 @@ export function LandingPage() {
             {[
               { head: 'Product', links: [
                 { label: 'Chat', onClick: () => scrollTo('chat') },
-                { label: 'Share', onClick: () => scrollTo('share') },
                 { label: 'Claude and Codex', onClick: () => scrollTo('claude') },
                 { label: 'FAQ', onClick: () => scrollTo('faq') },
               ] },
@@ -324,16 +310,10 @@ function LiveBoard({ onOpen }: { onOpen: () => void }) {
         <p className="t-heading">{board.name}</p>
         <Seg<'7' | '30'> options={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }]} value={board.period === 7 ? '7' : '30'} onChange={v => setBoard(b => ({ ...b, period: v === '7' ? 7 : 30 }))} />
       </div>
-      <div className="plate"><BoardTable board={board} accounts={accounts} reading={NONE} failed={NONE} act={{ save: c => setBoard(b => ({ ...b, ...c })), open: onOpen }} /></div>
+      <div className="plate"><BoardTable board={board} accounts={accounts} reading={NONE} failed={NONE} act={{ save: c => setBoard(b => ({ ...b, ...c })), open: onOpen }} now={DEMO_NOW} /></div>
       <p className="text-[12px] mt-3" style={{ color: 'var(--text-faint)' }}>Public numbers, {DEMO_DATE}</p>
     </>
   );
-}
-
-function DemoCard() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { if (canvas.current) drawRecap(canvas.current, 'Brands', DEMO_ACCOUNTS, 30, Date.parse(DEMO_DATE)).catch(() => {}); }, []);
-  return <canvas ref={canvas} width={CARD.w} height={CARD.h} className="w-full max-w-[360px] mx-auto h-auto rounded-[var(--r-lg)]" style={{ border: '1px solid var(--line)' }} role="img" aria-label="A month of the Brands table as a picture" />;
 }
 
 function FAQSection() {

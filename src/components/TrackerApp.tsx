@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, Widget5OutlineIcon as Boards, WidgetOutlineIcon as Mark } from '@solar-icons/react';
+import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
 import { NETWORKS, PLANS, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
 import { AccountSheet } from './AccountSheet';
 import { BoardView, type BoardActions } from './BoardView';
 import { ChatView } from './ChatView';
-import { newsOf } from '../lib/news';
 import { Overview } from './Overview';
+import { Rail, type Tab } from './Rail';
 import { SettingsView } from './SettingsView';
-import { Share, type Shared } from './Share';
 import { Button, Loading, Page } from './Page';
 
 // The whole product after signing in (2026-12-17): tables of accounts, a chat
@@ -35,7 +34,6 @@ export function TrackerApp() {
   const [account, setAccount] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [unanswered, setUnanswered] = useState<{ q: string; why: string } | null>(null);
-  const [share, setShare] = useState<Shared | null>(null);
   const main = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
@@ -110,6 +108,12 @@ export function TrackerApp() {
     } catch (e) { setToast((e as Error).message); }
   };
 
+  const removeBoard = (id: string) => {
+    patch(d => ({ ...d, boards: d.boards.filter(x => x.id !== id) }));
+    if (board?.id === id) go('#/');
+    attempt(tracker('board.delete', { board: id }));
+  };
+
   const ask = async (q: string) => {
     setAsking(q);
     setUnanswered(null);
@@ -122,7 +126,7 @@ export function TrackerApp() {
 
   const actions = (b: Board): BoardActions => ({
     save: change => { patch(d => ({ ...d, boards: d.boards.map(x => (x.id === b.id ? { ...x, ...change } : x)) })); attempt(tracker('board.save', { board: b.id, ...change })); },
-    remove: () => { patch(d => ({ ...d, boards: d.boards.filter(x => x.id !== b.id) })); go('#/'); attempt(tracker('board.delete', { board: b.id })); },
+    remove: removeBoard,
     add: async (targets: Target[]) => {
       const added = await tracker<Account[]>('add', { board: b.id, accounts: targets });
       put(added);
@@ -132,7 +136,6 @@ export function TrackerApp() {
     drop: id => { patch(d => ({ ...d, boards: d.boards.map(x => (x.id === b.id ? { ...x, accounts: x.accounts.filter(y => y !== id) } : x)) })); attempt(tracker('remove', { board: b.id, account: id })); },
     refresh: () => read(b.accounts, true),
     open: setAccount,
-    share: setShare,
     create: newBoard,
   });
 
@@ -145,27 +148,16 @@ export function TrackerApp() {
   }
 
   const sheet = account ? data.accounts.find(a => a.id === account) : null;
-  // Opening Settings is what marks it seen, so the sign goes as they arrive.
-  const { month, awards } = newsOf(data);
-  const isNew = (month || awards) && place.at !== 'settings';
+  const at: Tab = place.at === 'chat' || place.at === 'settings' ? place.at : 'accounts';
   const here = board ? `#/b/${board.id}` : '#/';
   return (
     <div className="app">
-      <aside className="rail">
-        <a href="#/" className="rail-brand"><Mark className="w-4 h-4" />Chumoku</a>
-        <nav aria-label="Main" className="flex-1">
-          <a href={here} className="rail-link" aria-current={place.at === 'board' || place.at === 'all' ? 'page' : undefined}><Boards className="w-4 h-4" />Accounts</a>
-          <a href="#/chat" className="rail-link" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-4 h-4" />Chat</a>
-        </nav>
-        <nav aria-label="More">
-          <a href="#/settings" className="rail-link" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-4 h-4" /><span className="flex-1">Settings</span>{isNew && <span className="new">New</span>}</a>
-        </nav>
-      </aside>
+      <Rail at={at} here={here} plan={data.plan.name} />
 
       <main ref={main} className="app-main">
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
-          : place.at === 'settings' ? <SettingsView data={data} onShare={setShare} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
-          : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} onNew={newBoard} />
+          : place.at === 'settings' ? <SettingsView data={data} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
+          : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} onNew={newBoard} onDelete={removeBoard} />
           : board ? (
             <BoardView
               boards={data.boards} board={board} accounts={onBoard} reading={reading} failed={failed} act={actions(board)}
@@ -175,9 +167,9 @@ export function TrackerApp() {
 
       <nav className="dock" aria-label="Main">
         <div>
-          <a href={here} aria-current={place.at === 'board' || place.at === 'all' ? 'page' : undefined}><Boards className="w-5 h-5" />Accounts</a>
+          <a href={here} aria-current={at === 'accounts' ? 'page' : undefined}><Person className="w-5 h-5" />Accounts</a>
           <a href="#/chat" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-5 h-5" />Chat</a>
-          <a href="#/settings" aria-current={place.at === 'settings' ? 'page' : undefined}><span className="relative"><Settings className="w-5 h-5" />{isNew && <i className="new-dot" />}</span>Settings{isNew && <span className="sr-only">, new</span>}</a>
+          <a href="#/settings" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-5 h-5" />Settings</a>
         </div>
       </nav>
 
@@ -190,7 +182,6 @@ export function TrackerApp() {
           }}
         />
       )}
-      {share && <Share what={share} onClose={() => setShare(null)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

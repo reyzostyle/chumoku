@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { AddCircleOutlineIcon as Plus, AltArrowDownOutlineIcon as Down, Pen2OutlineIcon as Pen, TrashBinMinimalisticOutlineIcon as Trash, WidgetOutlineIcon as All } from '@solar-icons/react';
+import { AddCircleOutlineIcon as Plus, AltArrowDownOutlineIcon as Down, Pen2OutlineIcon as Pen, CloseCircleOutlineIcon as Close, WidgetOutlineIcon as All } from '@solar-icons/react';
 import type { Board } from '../lib/tracker';
 import { Check } from './BrandIcons';
 
 // The page's title, which is also where every table is: press it to go to
-// another one, make one, or rename or delete this one.
+// another one, make one, take one away, or rename this one.
 export function TableTitle({ boards, board, onNew, onRename, onDelete }: {
-  boards: Board[]; board: Board | null; onNew: () => void; onRename?: (name: string) => void; onDelete?: () => void;
+  boards: Board[]; board: Board | null; onNew: () => void; onRename?: (name: string) => void; onDelete: (board: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string | null>(null);
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState<string | null>(null);   // the table about to go
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open) { setSure(false); return; }
+    if (!open) { setSure(null); return; }
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('pointerdown', away);
@@ -47,17 +47,25 @@ export function TableTitle({ boards, board, onNew, onRename, onDelete }: {
           <div className="pop-list">
             {boards.length > 1 && <button type="button" role="menuitem" className="pop-item" onClick={() => go('#/all')}><All className="w-4 h-4" /><span>All tables</span>{!board && <Check className="w-3.5 h-3.5" />}</button>}
             {boards.map(b => (
-              <button key={b.id} type="button" role="menuitem" className="pop-item" onClick={() => go(`#/b/${b.id}`)}>
-                <span>{b.name}</span><i>{b.accounts.length}</i>{b.id === board?.id && <Check className="w-3.5 h-3.5" />}
-              </button>
+              sure === b.id ? (
+                <div key={b.id} className="pop-item">
+                  <span>{b.name}</span>
+                  <button type="button" className="pop-yes" onClick={() => { setSure(null); onDelete(b.id); }}>Delete</button>
+                  <button type="button" className="pop-no" onClick={() => setSure(null)}>Keep</button>
+                </div>
+              ) : (
+                <div key={b.id} className="pop-line">
+                  <button type="button" role="menuitem" className="pop-item" onClick={() => go(`#/b/${b.id}`)}>
+                    <span>{b.name}</span>{b.id === board?.id && <Check className="w-3.5 h-3.5" />}<i>{b.accounts.length}</i>
+                  </button>
+                  {boards.length > 1 && <button type="button" className="icon-btn" aria-label={`Delete ${b.name}`} title="Delete" onClick={() => setSure(b.id)}><Close className="w-4 h-4" /></button>}
+                </div>
+              )
             ))}
           </div>
           <div className="pop-foot">
             <button type="button" role="menuitem" className="pop-item" onClick={() => { setOpen(false); onNew(); }}><Plus className="w-4 h-4" /><span>New table</span></button>
             {onRename && <button type="button" role="menuitem" className="pop-item" onClick={() => { setOpen(false); setText(name); }}><Pen className="w-4 h-4" /><span>Rename</span></button>}
-            {onDelete && boards.length > 1 && (
-              <button type="button" role="menuitem" className="pop-item" style={{ color: 'rgb(var(--danger-rgb))' }} onClick={() => (sure ? onDelete() : setSure(true))}><Trash className="w-4 h-4" /><span>{sure ? 'Delete it for good?' : 'Delete'}</span></button>
-            )}
           </div>
         </div>
       )}

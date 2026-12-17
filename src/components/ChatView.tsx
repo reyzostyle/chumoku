@@ -32,12 +32,12 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
       <div className="flex-1">
         {chat.map(x => <div key={x.id} className="mb-10"><p className="said">{x.q}</p><Prose text={x.a} /></div>)}
         {failed && !asking && <div className="mb-10"><p className="said">{failed.q}</p><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>{failed.why}</p></div>}
-        {asking && <div className="mb-10"><p className="said">{asking}</p><p className="text-working text-[15px]">Looking through your posts</p></div>}
+        {asking && <div className="mb-10"><p className="said">{asking}</p><p className="flex items-center gap-3 text-[15px]"><img src="/mascot/chumoku-thinking.svg" alt="" className="w-8 h-8 bob" /><span className="text-working">Looking through your posts</span></p></div>}
         {!most && !asking && (
           <div className="flex flex-wrap items-center gap-4"><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>Chat comes with a paid plan.</p><Button variant="primary" size="sm" onClick={() => { window.location.hash = '#/settings'; }}>See plans</Button></div>
         )}
         {most > 0 && !chat.length && !asking && !failed && (
-          <div className="flex flex-wrap gap-2">{STARTERS.map(s => <button key={s} type="button" className="chip net" onClick={() => send(s)}>{s}</button>)}</div>
+          <div><img src="/mascot/chumoku-happy.png" alt="" className="w-24 h-auto mb-6" /><div className="flex flex-wrap gap-2">{STARTERS.map(s => <button key={s} type="button" className="chip net" onClick={() => send(s)}>{s}</button>)}</div></div>
         )}
         <div ref={end} className="chat-end" />
       </div>

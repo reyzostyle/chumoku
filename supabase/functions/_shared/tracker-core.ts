@@ -99,7 +99,9 @@ export interface Post {
   comments: number | null;
 }
 
-export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; top?: Post | null; partial: boolean }
+export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; top?: Post | null; partial: boolean; vs?: Versus | null }
+// [this time, the time before], or null when the posts do not reach that far.
+export type Versus = Record<'views' | 'likes' | 'comments' | 'posts', [number | null, number | null]>;
 // daily: day -> views and number of the posts that went up that day
 export interface Stats { 7: Window; 30: Window; usual: number | null; last: string | null; daily?: Record<string, [number, number]> }
 export type Period = 7 | 30;
@@ -146,6 +148,7 @@ export interface Plan { name: PlanName; billing: boolean; messages: number; vide
 
 // ── Arithmetic ───────────────────────────────────────────────────────────────
 const DAY = 86_400_000;
+const YOUNG = 3 * DAY;   // younger than this, a post is still collecting its views
 export function median(nums: number[]): number {
   const s = [...nums].sort((a, b) => a - b);
   const m = s.length >> 1;
@@ -163,18 +166,24 @@ const best = (list: Post[]): Post | null => list.reduce<Post | null>((m, p) => (
 // more to give. A window reaching past it is a floor, and is shown with a plus.
 export function statsOf(posts: Post[], covers: string | null, now = Date.now()): Stats {
   const window = (days: number): Window => {
-    const start = now - days * DAY;
-    const inside = posts.filter(p => Date.parse(p.at) >= start);
+    const start = now - days * DAY, reaches = (t: number) => covers == null || Date.parse(covers) <= t;
+    const between = (from: number, to: number) => posts.filter(p => Date.parse(p.at) >= from && Date.parse(p.at) < to);
+    const add = (list: Post[]) => ({ views: sum(list.map(p => p.views)), likes: sum(list.map(p => p.likes)), comments: sum(list.map(p => p.comments)), posts: list.length });
+    const inside = posts.filter(p => Date.parse(p.at) >= start), all = add(inside);
+    // Posts of the last three days are still collecting, so what they earned is
+    // compared from three days ago back. How many there are needs no waiting.
+    const late = now - YOUNG, a = add(between(late - days * DAY, late)), b = add(between(late - 2 * days * DAY, late - days * DAY));
     return {
-      views: sum(inside.map(p => p.views)), likes: sum(inside.map(p => p.likes)), comments: sum(inside.map(p => p.comments)),
-      posts: inside.length, top: best(inside),
-      partial: covers != null && Date.parse(covers) > start,
+      ...all, top: best(inside), partial: !reaches(start),
+      vs: reaches(late - 2 * days * DAY)
+        ? { views: [a.views, b.views], likes: [a.likes, b.likes], comments: [a.comments, b.comments], posts: [all.posts, between(start - days * DAY, start).length] }
+        : null,
     };
   };
   const sorted = [...posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   // The middle of the last ten finished posts: a post younger than three days
   // is still collecting its views.
-  const done = sorted.filter(p => p.views != null && now - Date.parse(p.at) >= 3 * DAY).slice(0, 10).map(p => p.views!);
+  const done = sorted.filter(p => p.views != null && now - Date.parse(p.at) >= YOUNG).slice(0, 10).map(p => p.views!);
   const daily: Record<string, [number, number]> = {};
   for (const p of posts) {
     if (p.views == null || Date.parse(p.at) < now - 31 * DAY) continue;
@@ -251,6 +260,20 @@ export function totals(list: Account[], period: Period) {
     top: tops.sort((x, y) => score(y.post) - score(x.post))[0] ?? null,
   };
 }
+// How much a number moved against the same length of time before: 0.25 is a
+// quarter more. Only the accounts whose posts reach back that far count, on both
+// sides. null when there is nothing to compare with.
+export function change(list: Account[], column: keyof Versus, period: Period): number | null {
+  let now = 0, was = 0;
+  for (const a of list) {
+    const [n, b] = a.stats?.[period]?.vs?.[column] ?? [null, null];
+    if (n == null || b == null) continue;
+    now += n; was += b;
+  }
+  const by = was ? now / was - 1 : 0;
+  return Math.abs(by) < 0.005 ? null : by;
+}
+export const changeText = (by: number | null) => (by == null ? '' : by >= 9 ? `${Math.round(by + 1)}x` : `${Math.round(Math.abs(by) * 100)}%`);
 // Every day of the period in order, all accounts together. Null when there is
 // nothing to draw.
 export function dailyViews(list: Account[], period: Period, now = Date.now()) {

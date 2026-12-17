@@ -1,48 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
-import { AltArrowDownOutlineIcon as Down, ArrowRightUpOutlineIcon as Out, CopyOutlineIcon as Copy, ShareOutlineIcon as ShareIcon } from '@solar-icons/react';
+import { useEffect, useState } from 'react';
+import { ArrowRightUpOutlineIcon as Out, CopyOutlineIcon as Copy } from '@solar-icons/react';
 import { useAuth } from '../contexts/AuthContext';
-import { DISCORD_URL, SELLING, SUPPORT_EMAIL } from '../lib/brand';
-import { CARD, drawRecap } from '../lib/cards';
-import { markSeen, mineOf, newsOf, pickMine } from '../lib/news';
+import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
 import { FUNCTIONS_URL, getSessionToken, supabase } from '../lib/supabase';
-import { PLANS, tracker, type Account, type PlanName, type TrackerState } from '../lib/tracker';
+import { PLANS, tracker, type PlanName, type TrackerState } from '../lib/tracker';
 import { Confirm } from './AccountSheet';
-import { Awards } from './Awards';
-import { cardName } from './BoardView';
 import { Check, Claude, Codex, Discord } from './BrandIcons';
 import { Button, Page, PageHead, Panel, Seg } from './Page';
 import { Plans } from './Plans';
-import type { Shared } from './Share';
 
 const RED = { color: 'rgb(var(--danger-rgb))' }, MUTED = { color: 'var(--text-muted)' }, INK = { color: 'var(--text)' };
 
-export function SettingsView({ data, onShare, onConnected }: { data: TrackerState; onShare: (what: Shared) => void; onConnected: (at: string | null) => void }) {
-  // What was new on the way in stays marked until they leave.
-  const [news] = useState(() => newsOf(data));
-  useEffect(() => { markSeen(data); }, [data]);
-  const [, setPicked] = useState('');   // the choice itself is kept by pickMine
-  const { board, accounts, events } = mineOf(data);
+export function SettingsView({ data, onConnected }: { data: TrackerState; onConnected: (at: string | null) => void }) {
   return (
     <Page>
-      <div className="flex items-start justify-between gap-4">
-        <PageHead title="Settings" />
-        {board && data.boards.length > 1 && (
-          <label className="pick">
-            <span className="sr-only">Month and awards for</span>
-            <select value={board.id} onChange={e => { pickMine(e.target.value); setPicked(e.target.value); }}>{data.boards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-            <Down className="w-3.5 h-3.5" />
-          </label>
-        )}
-      </div>
+      <PageHead title="Settings" />
       <div className="space-y-3">
-        {board && accounts.some(a => a.stats?.[30].posts) && <Month name={cardName(board, accounts)} accounts={accounts} isNew={news.month} onShare={onShare} />}
-        {accounts.length > 0 && (
-          <Panel>
-            <p className="flex items-center gap-2 text-[15px] font-medium mb-5" style={INK}>Awards{news.awards && <span className="new">New</span>}</p>
-            <Awards accounts={accounts} events={events} onShare={award => onShare({ award })} />
-          </Panel>
-        )}
-        {(data.plan.billing || SELLING) && <PlanPanel data={data} />}
+        <PlanPanel data={data} />
         <Assistants connectedAt={data.connectedAt} onConnected={onConnected} />
         <Panel>
           <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3">
@@ -63,29 +37,6 @@ export function SettingsView({ data, onShare, onConnected }: { data: TrackerStat
   );
 }
 
-// The picture of the last thirty days. The sign on Settings brings people here
-// once a month.
-function Month({ name, accounts, isNew, onShare }: { name: string; accounts: Account[]; isNew: boolean; onShare: (what: Shared) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const open = () => onShare({ recap: 30, name, accounts });
-  // The list is a new array every render; the picture changes when a reading does.
-  const read = accounts.map(a => a.synced_at).join();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (canvas.current) drawRecap(canvas.current, name, accounts, 30).catch(() => {}); }, [name, read]);
-  return (
-    <Panel>
-      <div className="month">
-        <button type="button" onClick={open} aria-label="Open the picture of your month"><canvas ref={canvas} width={CARD.w} height={CARD.h} /></button>
-        <div>
-          {isNew && <span className="new mb-3">New</span>}
-          <p className="text-[24px] sm:text-[30px] leading-tight font-medium tracking-tight" style={INK}>Your month</p>
-          <Button variant="primary" className="mt-5" onClick={open}><ShareIcon className="w-4 h-4" />Share</Button>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
 const date = (at: string) => new Date(at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
 type Sub = { until?: string; ending?: boolean };
@@ -97,7 +48,7 @@ function PlanPanel({ data }: { data: TrackerState }) {
   const [error, setError] = useState('');
   const bill = <T,>(action: string, to?: PlanName) => tracker<T>(action, { plan: to }, 'That did not work. Try again.', 'billing');
   const paid = plan.name !== 'free';
-  useEffect(() => { if (paid) tracker<Sub>('status', {}, '', 'billing').then(setSub).catch(() => {}); }, [paid]);
+  useEffect(() => { if (paid && plan.billing) tracker<Sub>('status', {}, '', 'billing').then(setSub).catch(() => {}); }, [paid, plan.billing]);
   const run = async (what: PlanName | 'sub', work: () => Promise<void>) => {
     setBusy(what); setError(''); setSure(null);
     try { await work(); } catch (e) { setError((e as Error).message); setBusy(null); }
@@ -121,6 +72,7 @@ function PlanPanel({ data }: { data: TrackerState }) {
       </div>
       <p className="text-[13px] mt-2" style={MUTED}>
         {[used > accounts ? `${used} accounts` : of(used, accounts, 'accounts'), messages && of(plan.messages, messages, 'messages'), videos && `${Math.min(plan.videos, videos)} of ${videos} videos this month`].filter(Boolean).join(', ')}
+        {!plan.billing && '. Free while it is new'}
         {sub.until && `. ${sub.ending ? 'Ends' : 'Renews'} ${date(sub.until)}`}
       </p>
       {sure === 'cancel' && <div className="mt-4"><Confirm text={`${label} stays on until ${date(sub.until!)}.`} yes={`Cancel ${label}`} no="Keep it" onYes={() => change('cancel')} onNo={() => setSure(null)} /></div>}
@@ -131,7 +83,7 @@ function PlanPanel({ data }: { data: TrackerState }) {
         /></div>
       )}
       {(!paid || !plan.billing || (plan.name === 'pro' && sub.until && !sure)) && (
-        <div className="mt-5"><Plans names={paid && plan.billing ? ['unlimited'] : ['pro', 'unlimited']} busy={busy === 'sub' ? null : busy} action={n => (paid && plan.billing ? `Switch to ${PLANS[n].label}` : `Get ${PLANS[n].label}`)} onPick={n => (paid && plan.billing ? setSure(n) : pick(n))} /></div>
+        <div className="mt-5"><Plans current={plan.billing ? undefined : plan.name} soon={!plan.billing} names={paid && plan.billing ? ['unlimited'] : ['pro', 'unlimited']} busy={busy === 'sub' ? null : busy} action={n => (paid && plan.billing ? `Switch to ${PLANS[n].label}` : `Get ${PLANS[n].label}`)} onPick={n => (paid && plan.billing ? setSure(n) : pick(n))} /></div>
       )}
       {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}
     </Panel>

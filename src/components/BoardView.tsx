@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AddCircleOutlineIcon as Plus, AltArrowDownOutlineIcon as Down, CloseCircleOutlineIcon as Close,
-  RefreshOutlineIcon as Spin, ShareOutlineIcon as ShareIcon, TuningOutlineIcon as Tune,
+  RefreshOutlineIcon as Spin, TuningOutlineIcon as Tune,
 } from '@solar-icons/react';
 import {
-  COLUMNS, COLUMN_IDS, NETWORKS, ago, cell, cellText, gain, picture, profileUrl, shownHandle, signed, sortAccounts,
+  COLUMNS, COLUMN_IDS, NETWORKS, ago, cell, cellText, gain, picture, change, changeText, count, profileUrl, shownHandle, sortAccounts,
   type Account, type Board, type Column, type Target,
 } from '../lib/tracker';
 import { Check } from './BrandIcons';
@@ -12,19 +12,18 @@ import { NetworkIcon } from './NetworkIcon';
 import { AddAccounts } from './AddAccounts';
 import { useReorder } from './Reorder';
 import { Button, Collapse, Page, Seg } from './Page';
-import type { Shared } from './Share';
-import { Summary } from './Summary';
+import { Delta } from './Delta';
+import { Spark, Summary, before } from './Summary';
 import { TableTitle } from './TableTitle';
 
 export interface BoardActions {
   save: (change: Partial<Pick<Board, 'name' | 'columns' | 'sort' | 'period' | 'accounts'>>) => void;
   create: () => void;
-  remove: () => void;
+  remove: (board: string) => void;
   add: (targets: Target[]) => Promise<void>;
   drop: (account: string) => void;
   refresh: () => void;
   open: (account: string) => void;
-  share: (what: Shared) => void;
 }
 
 export function BoardView({ boards, board, accounts, reading, failed, act }: {
@@ -40,10 +39,7 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
   return (
     <Page>
       <header className="mb-6 sm:mb-8">
-        <div className="flex items-center gap-4">
-          <div className="flex-1 min-w-0"><TableTitle key={board.id} boards={boards} board={board} onNew={act.create} onRename={name => act.save({ name })} onDelete={act.remove} /></div>
-          {accounts.length > 0 && <Button variant="primary" size="sm" disabled={oldest == null} onClick={() => act.share({ recap: board.period, name: cardName(board, accounts), accounts })}><ShareIcon className="w-3.5 h-3.5" />Share</Button>}
-        </div>
+        <TableTitle key={board.id} boards={boards} board={board} onNew={act.create} onRename={name => act.save({ name })} onDelete={act.remove} />
         {accounts.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 mt-4">
             <Seg<'7' | '30'> options={[{ id: '7', label: <>7<span className="sm:hidden">d</span><span className="hidden sm:inline"> days</span></> }, { id: '30', label: <>30<span className="sm:hidden">d</span><span className="hidden sm:inline"> days</span></> }]} value={board.period === 7 ? '7' : '30'} onChange={v => act.save({ period: v === '7' ? 7 : 30 })} />
@@ -57,7 +53,7 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
       </header>
 
       {accounts.length === 0 ? (
-        <div className="plate p-5 sm:p-6"><AddAccounts onAdd={act.add} /></div>
+        <div className="plate p-5 sm:p-6"><img src="/mascot/chumoku-wink.png" alt="" className="w-20 h-auto mb-5" /><AddAccounts onAdd={act.add} /></div>
       ) : (<>
         <Summary accounts={accounts} period={board.period} />
         <div className="plate">
@@ -76,16 +72,13 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
   );
 }
 
-// A picture is about a person, so the default name gives way to theirs.
-export const cardName = (board: Board, accounts: Account[]) =>
-  (board.name === 'My accounts' ? accounts.find(a => a.name)?.name : null) ?? board.name;
-
 // The table itself, also the one on the landing page.
-export function BoardTable({ board, accounts, reading, failed, act }: {
+export function BoardTable({ board, accounts, reading, failed, act, now }: {
   board: Board; accounts: Account[]; reading: Set<string>; failed: Set<string>;
-  act: Pick<BoardActions, 'save' | 'open'> & Partial<Pick<BoardActions, 'drop'>>;
+  act: Pick<BoardActions, 'save' | 'open'> & Partial<Pick<BoardActions, 'drop'>>; now?: number;
 }) {
   const rows = useMemo(() => sortAccounts(accounts, board), [accounts, board]);
+  const drawn = rows.some(a => a.stats?.daily && Object.keys(a.stats.daily).length);
   const drag = useReorder(rows.map(r => r.id), ids => act.save({ accounts: ids }));
   const visible = drag.order.map(id => rows.find(r => r.id === id)).filter((a): a is Account => !!a);
   return (
@@ -94,6 +87,7 @@ export function BoardTable({ board, accounts, reading, failed, act }: {
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Account</span></th>
+            {drawn && <td className="tt-spark" />}
             {board.columns.map(c => {
               const on = board.sort === c;
               return (
@@ -121,6 +115,7 @@ export function BoardTable({ board, accounts, reading, failed, act }: {
                     </button>
                   </span>
                 </th>
+                {drawn && <td className="tt-spark"><Spark account={a} period={board.period} now={now} /></td>}
                 <Cells account={a} board={board} reading={reading.has(a.id)} failed={failed.has(a.id)} />
                 {act.drop && (<td className="tt-x">
                   <button type="button" className="icon-btn" aria-label={`Remove ${label}`} title="Remove" onClick={e => { e.stopPropagation(); act.drop!(a.id); }}>
@@ -148,10 +143,12 @@ function Cells({ account: a, board, reading, failed }: { account: Account; board
         if (a.problem === 'private' && c !== 'followers') return <td key={c} style={{ color: 'var(--text-faint)' }}>{c === board.columns.find(x => x !== 'followers') ? 'Private' : ''}</td>;
         const value = cell(a, c, board.period).value;
         const won = c === 'followers' ? gain(a, board.period) : null;
+        const by = c === 'views' || c === 'likes' || c === 'comments' || c === 'posts' ? change([a], c, board.period) : null;
         return (
           <td key={c} title={c === 'followers' ? value?.toLocaleString('en-US') : undefined} style={{ color: value == null ? 'var(--text-faint)' : undefined }}>
             {cellText(a, c, board.period)}
-            {!!won?.value && <span className="tt-gain" data-up={won.value > 0} title={`Since ${new Date(`${won.since}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}>{signed(won.value)}</span>}
+            {won && <Delta by={won.value} text={count(Math.abs(won.value))} title={`Since ${new Date(`${won.since}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`} />}
+            <Delta by={by} text={changeText(by)} title={before(board.period)} />
           </td>
         );
       })}
