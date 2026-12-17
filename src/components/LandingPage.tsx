@@ -157,7 +157,7 @@ export function LandingPage() {
 
         <section className={`${SECTION} pb-20 sm:pb-32`}>
           <p className="text-center text-[15px] font-medium mb-7">{NETWORK_IDS.length} networks</p>
-          <div className="flex flex-wrap justify-center gap-x-7 gap-y-5 max-w-2xl mx-auto" style={{ color: 'var(--text-muted)' }}>
+          <div className="nets" style={{ color: 'var(--text-muted)' }}>
             {NETWORK_IDS.map(n => <span key={n} title={NETWORKS[n].name}><NetworkIcon network={n} className="w-6 h-6" /><span className="sr-only">{NETWORKS[n].name}</span></span>)}
           </div>
         </section>

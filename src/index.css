@@ -1031,6 +1031,8 @@ button.row:active,
 .shot-rail .rail-link[aria-current]:hover { color: var(--text); }
 .shot-main { flex: 1; min-width: 0; padding: 18px 14px; }
 
+/* Seventeen of them: one row, and on a phone six, five and six. */
+.nets { display: flex; justify-content: space-between; max-width: 880px; margin: 0 auto; }
 /* The light behind the headline, on a card. The edge is an inset line and not a
    border: light under a see-through border starts over from the other side. */
 .glow { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); background: radial-gradient(96% 94% at 82% -8%, rgba(255, 128, 168, 0.38), transparent 70%), radial-gradient(80% 104% at 62% 110%, rgba(120, 130, 255, 0.30), transparent 70%), var(--bg-raised); }
@@ -1077,8 +1079,23 @@ button.row:active,
   .shot { margin: 0 -12px; }
   .shot .tt-wrap > div { overflow: hidden; }
   .shot-main { padding: 18px 16px 4px; }
-  .shot .line-plot { height: 88px; }
-  .shot .summary { margin-bottom: 14px; }
+  .shot .line { margin-top: 16px; }
+  .shot .line-say { display: none; }
+  .shot .line-plot { height: 76px; }
+  .shot .summary { margin-bottom: 6px; }
+  .shot .tt td, .shot .tt th { height: 54px; }
+  .shot .tt thead th, .shot .tt thead td { height: 36px; }
+  .mcp-panel { padding: 28px 20px; }
+  .mcp-chat { display: none; }
+  .nets { display: grid; grid-template-columns: repeat(12, 1fr); gap: 22px 0; justify-items: center; max-width: 320px; }
+  .nets > span { grid-column: span 2; }
+  .nets > :nth-child(7) { grid-column: 2 / span 2; }
+  .nets > :nth-child(12) { grid-column: 1 / span 2; }
+  #pricing .plan { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; padding: 18px; }
+  #pricing .plan-price { grid-column: 1; margin: 2px 0 0; font-size: 26px; }
+  #pricing .plan .btn { grid-column: 2; grid-row: 1 / span 2; width: 124px; padding: 0; }
+  #pricing .plan ul { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 14px; margin: 12px 0 0; font-size: 13px; }
+  #pricing .plan li { gap: 6px; padding: 2px 0; }
   .shot .tt th, .shot .tt td { padding: 0 0 0 12px; }
   .shot .tt th:first-child { min-width: 0; padding: 0; }
   .shot .tt tr > :nth-child(n + 5), .shot .tt tbody tr:nth-child(n + 4) { display: none; }
