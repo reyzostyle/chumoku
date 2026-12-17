@@ -161,7 +161,7 @@ export function Avatar({ account: a, size = 36 }: { account: Account; size?: num
   return (
     <span className="ava" style={{ width: size, height: size }}>
       {a.avatar && broken !== a.avatar
-        ? <img src={picture(a.avatar, size)} alt="" loading="lazy" onError={() => setBroken(a.avatar)} />
+        ? <img src={a.avatar.startsWith('/') ? a.avatar : picture(a.avatar, size)} alt="" loading="lazy" onError={() => setBroken(a.avatar)} />
         : <span>{(a.name || a.handle.replace(/^\w+\//, '')).slice(0, 1).toUpperCase()}</span>}
       <i title={NETWORKS[a.network].name}><NetworkIcon network={a.network} className="w-2.5 h-2.5" /></i>
     </span>

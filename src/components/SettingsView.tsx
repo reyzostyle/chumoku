@@ -83,7 +83,7 @@ function PlanPanel({ data }: { data: TrackerState }) {
         /></div>
       )}
       {(!paid || !plan.billing || (plan.name === 'pro' && sub.until && !sure)) && (
-        <div className="mt-5"><Plans current={plan.billing ? undefined : plan.name} soon={!plan.billing} names={paid && plan.billing ? ['unlimited'] : ['pro', 'unlimited']} busy={busy === 'sub' ? null : busy} action={n => (paid && plan.billing ? `Switch to ${PLANS[n].label}` : `Get ${PLANS[n].label}`)} onPick={n => (paid && plan.billing ? setSure(n) : pick(n))} /></div>
+        <div className="mt-5"><Plans current={plan.billing ? undefined : plan.name} off={plan.billing ? [] : ['unlimited']} names={paid && plan.billing ? ['unlimited'] : ['pro', 'unlimited']} busy={busy === 'sub' ? null : busy} action={n => (paid && plan.billing ? `Switch to ${PLANS[n].label}` : `Get ${PLANS[n].label}`)} onPick={n => (paid && plan.billing ? setSure(n) : pick(n))} /></div>
       )}
       {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}
     </Panel>
@@ -116,7 +116,7 @@ function Assistants({ connectedAt, onConnected }: { connectedAt: string | null; 
     <Panel>
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex items-center gap-2 flex-shrink-0"><Claude className="w-5 h-5" /><Codex className="w-5 h-5" /></span>
-        <p className="text-[15px] font-medium flex-1 whitespace-nowrap" style={INK}>Claude and Codex</p>
+        <p className="text-[15px] font-medium flex-1 whitespace-nowrap" style={INK}>MCP</p>
         {connectedAt && <Button size="sm" variant="text" onClick={off}>Turn off</Button>}
         <Button size="sm" variant={connectedAt ? 'ghost' : 'secondary'} onClick={make} disabled={busy}>{connectedAt ? 'New link' : 'Get link'}</Button>
       </div>
@@ -135,7 +135,7 @@ function Assistants({ connectedAt, onConnected }: { connectedAt: string | null; 
         </div>
       ) : (
         <p className="text-[13px] mt-2" style={MUTED}>
-          {connectedAt ? `Link made ${date(connectedAt)}. A new one replaces it.` : 'Your accounts, posts and videos in any chat'}
+          {connectedAt ? `Link made ${date(connectedAt)}. A new one replaces it.` : 'Lets Claude, Codex and other AI apps see your accounts, posts and videos'}
         </p>
       )}
       {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}

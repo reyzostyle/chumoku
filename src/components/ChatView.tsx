@@ -4,7 +4,7 @@ import { PLANS, type Exchange, type Plan } from '../lib/tracker';
 import { Button, Page } from './Page';
 import { Prose } from './Prose';
 
-const STARTERS = ['How is it going this week?', 'What should I double down on?', 'What should I stop doing?', 'What should I post next?'];
+const STARTERS = ['How is it going this week?', 'What should I double down on?', 'What should I post next?', 'Write my next script'];
 
 // One conversation about everything on the tables.
 export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {

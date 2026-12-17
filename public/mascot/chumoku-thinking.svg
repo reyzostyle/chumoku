@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220" width="400" height="440">
   <title>Chumoku, thinking</title>
-  <ellipse cx="100" cy="206" rx="52" ry="7" fill="#000" opacity="0.22"/>
   <ellipse cx="78" cy="197" rx="15" ry="8" fill="#E8DFD0" stroke="#1B1B1F" stroke-width="3"/>
   <ellipse cx="122" cy="197" rx="15" ry="8" fill="#E8DFD0" stroke="#1B1B1F" stroke-width="3"/>
   <g transform="translate(100,200) scale(1,1.0) translate(-100,-200)">

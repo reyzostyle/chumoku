@@ -9,7 +9,7 @@ const { free, pro, unlimited } = PLANS;
 export const FAQS: { q: string; a: string }[] = [
   {
     q: 'What does Chumoku do?',
-    a: 'It puts all your social accounts in one table and answers questions about them. You see followers, views and posts together, what went up or down, and chat about what works.',
+    a: 'It puts all your social accounts in one table and tells you what works. You see followers, views and posts together and what went up or down, and you can ask an AI that has those numbers for ideas and scripts.',
   },
   {
     q: 'Which networks work?',
@@ -28,13 +28,15 @@ export const FAQS: { q: string; a: string }[] = [
     a: 'Not every network shows every number. LinkedIn and Threads do not show views to the public, and growth appears from the second day on.',
   },
   {
-    q: 'How does it work with Claude and Codex?',
-    a: 'Settings gives you a personal link. Add it to Claude or Codex and it can read your accounts and posts, add accounts and have a video watched, from any chat.',
+    q: 'What is MCP?',
+    a: 'A link that lets your AI app see your accounts. You copy it from Settings and paste it into Claude, Codex or another app that takes MCP. After that it can read your numbers and posts, add accounts and have a video watched.',
+  },
+  {
+    q: 'Can it write scripts?',
+    a: 'Yes. Ask for one in the chat or in your own AI app, and it starts from the posts that did better than your usual. It writes, it does not film or post for you.',
   },
   {
     q: 'What does it cost?',
-    a: SELLING
-      ? `Nothing for ${free.accounts} accounts, with Claude and Codex included. ${pro.label} is $${pro.price} a month for ${pro.accounts} accounts and chat, and ${unlimited.label} is $${unlimited.price} a month for as many accounts and messages as you need, within fair use.`
-      : 'Nothing right now.',
+    a: `${SELLING ? `Nothing for ${free.accounts} accounts, with MCP included.` : `Nothing while it is new. Later ${free.accounts} accounts stay free, with MCP included.`} ${pro.label} is $${pro.price} a month for ${pro.accounts} accounts and chat, and ${unlimited.label} is $${unlimited.price} a month for as many accounts and messages as you need, within fair use.`,
   },
 ];

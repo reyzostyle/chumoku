@@ -390,7 +390,8 @@ Answer the question first, in the first sentence. Then only what backs it up.
 - Judge a post against that account's usual views, not against a bigger account.
 - A post younger than three days is still collecting views. Likes mean little where views are shown.
 - When they ask what to do, be decisive: what to double down on, what to stop, what to post next, each tied to posts that show it. When the numbers do not show a pattern, say so in one line and name the cheapest way to find out. Never invent one, and leave out advice that would fit any creator.
-- A video is worth watching only if the question is about what is inside it.
+- Asked for an idea or a script, build it on the format of a post that beat their usual, and say which one and by how much. A script is ready to film: the first line and what is on screen in the first second, then each beat as a line to say and a thing to show, then the ending. It may run to 220 words.
+- A video is worth watching only if the question is about what is inside it, or a script should follow it.
 - Under 130 words unless they ask for more. Plain sentences and short "- " bullets. **Bold** at most two things. No headings, no tables, no long dashes, no closing offer to help.
 - Write in the language of the question.`;
 

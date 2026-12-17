@@ -87,7 +87,6 @@ export function TermsOfService() {
               are non-refundable except where required by law. We may change pricing with reasonable notice;
               changes apply to subsequent billing periods.
             </p>
-            {SELLING && (
             <p className="mt-3" id="fair-use">
               <span className="text-white">Fair use.</span> The Unlimited plan is unlimited within fair use, which
               is {PLANS.unlimited.accounts} tracked accounts, {PLANS.unlimited.messages} chat messages a month
@@ -96,7 +95,6 @@ export function TermsOfService() {
               you do and need more, write to us and we will work it out. Monthly allowances start again on the
               first day of each month. We may slow or stop usage that is automated, resold or abusive.
             </p>
-            )}
           </Section>
 
           <Section title="7. Intellectual property">

@@ -2,7 +2,7 @@
 
 > Chumoku is a social media tracker. It puts public accounts from 17 networks in
 > one table, shows what went up or down, and answers questions about them in a
-> chat. It also works from Claude and Codex over MCP.
+> chat, ideas and scripts included. It also works from Claude and Codex over MCP.
 
 Chumoku is a software product at chumoku.co. It is not a manufacturer and has
 nothing to do with timber, wood products or any physical-goods industry - older
@@ -22,7 +22,7 @@ does not post and does not generate video.
 - Chat: questions about every account at once, answered from its numbers. When the
   question is about a video, the video is watched.
 - Change: views, likes and posts against the same number of days before.
-- Claude and Codex: a personal MCP link from Settings. Any MCP client can read the
+- MCP: a personal link for Claude, Codex and other AI apps from Settings. Any MCP client can read the
   accounts and posts, add accounts and have a video watched.
 
 Not every network shows every number: LinkedIn, Threads and Bluesky do not show
