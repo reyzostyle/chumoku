@@ -247,7 +247,12 @@ export async function videoSource(videoId: string): Promise<{ fileUri: string; m
   }
   const video = await fetchVideo(videoLink(videoId));
   if (!video?.downloadUrl) throw new Error('That video could not be opened.');
-  const res = await fetch(video.downloadUrl);
+  return handOver(video.downloadUrl, videoId.replace(':', '-'));
+}
+
+// A file by its download link, passed to the Gemini Files API.
+export async function handOver(url: string, name: string): Promise<{ fileUri: string; mimeType: string }> {
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Video download failed (${res.status})`);
   const bytes = await res.arrayBuffer();
   if (bytes.byteLength > MAX_VIDEO_BYTES) throw new Error('That video is too large to watch.');
@@ -262,7 +267,7 @@ export async function videoSource(videoId: string): Promise<{ fileUri: string; m
       'X-Goog-Upload-Header-Content-Type': 'video/mp4',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ file: { display_name: videoId.replace(':', '-') } }),
+    body: JSON.stringify({ file: { display_name: name } }),
   });
   const uploadUrl = start.headers.get('x-goog-upload-url');
   if (!start.ok || !uploadUrl) throw new Error(`Gemini upload failed (${start.status})`);

@@ -1,18 +1,19 @@
 import { useState, useEffect, createContext, useRef } from 'react';
-import { SettingsOutlineIcon as Settings, LogoutOutlineIcon as LogOut, BoltOutlineIcon as Zap, LightbulbOutlineIcon as Bulb, ChatRoundOutlineIcon as Chat, BookmarkOutlineIcon as Bookmark, SidebarMinimalisticOutlineIcon as PanelLeftClose, SidebarMinimalisticOutlineIcon as PanelLeftOpen, WidgetOutlineIcon as HubIcon, ClapperboardEditOutlineIcon as EditIcon } from '@solar-icons/react';
+import { SettingsOutlineIcon as Settings, LogoutOutlineIcon as LogOut, BoltOutlineIcon as Zap, LightbulbOutlineIcon as Bulb, ChatRoundOutlineIcon as Chat, BookmarkOutlineIcon as Bookmark, SidebarMinimalisticOutlineIcon as PanelLeftClose, SidebarMinimalisticOutlineIcon as PanelLeftOpen, WidgetOutlineIcon as HubIcon, ClapperboardEditOutlineIcon as EditIcon, ChartSquareOutlineIcon as TrackerIcon } from '@solar-icons/react';
 import { useAuth } from '../contexts/AuthContext';
 
 export const MobileHeaderContext = createContext<{
   setRightAction: (node: React.ReactNode) => void;
 }>({ setRightAction: () => {} });
 
-export type NavTab = 'home' | 'analyze' | 'saved' | 'retention' | 'competitors' | 'edit' | 'upgrade' | 'settings' | 'partners' | 'admin' | 'affiliate-admin';
+export type NavTab = 'home' | 'analyze' | 'saved' | 'retention' | 'competitors' | 'tracker' | 'edit' | 'upgrade' | 'settings' | 'partners' | 'admin' | 'affiliate-admin';
 
 // Vibe editing is the owner's alone while it is being proven (2026-10-20).
 // The edit-plan function re-checks the email server-side; this only hides the
 // door.
 export const OWNER_EMAIL = 'reyzostyle@gmail.com';
-export const OWNER_ONLY_TABS: NavTab[] = ['edit'];
+// The tracker is too, since 2026-12-17: he is its first user.
+export const OWNER_ONLY_TABS: NavTab[] = ['edit', 'tracker'];
 
 // Feature flags: tabs hidden from ALL users (incl. admin). Kept in code so they
 // can be re-enabled instantly by removing them from this list.
@@ -41,6 +42,7 @@ const MOBILE_TABS: { id: NavTab; label: string; icon: typeof Bulb }[] = [
   { id: 'competitors', label: 'Ideas', icon: Bulb },
   { id: 'analyze', label: 'Chat', icon: Chat },
   { id: 'saved', label: 'Saved', icon: Bookmark },
+  { id: 'tracker', label: 'Tracker', icon: TrackerIcon },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -62,6 +64,7 @@ const baseNavItems: NavItem[] = [
   // one more thing to read. The lessons feed every prompt (brainBlock), the
   // brain card in Settings shows them, and a review of their own Short still
   // links to its curve.
+  { id: 'tracker', label: 'Tracker', icon: <TrackerIcon className="w-4 h-4" /> },
   { id: 'edit', label: 'Edit', icon: <EditIcon className="w-4 h-4" /> },
   { id: 'upgrade', label: 'Upgrade', icon: <Zap className="w-4 h-4" />, highlight: true },
   { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
@@ -255,7 +258,7 @@ export function AppShell({ activeTab, onTabChange, children }: AppShellProps) {
              style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}>
           <div className="pointer-events-auto flex items-center gap-0.5 p-1 rounded-full w-full max-w-[360px]"
                style={{ background: 'rgba(28,28,30,0.72)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(24px) saturate(1.6)', WebkitBackdropFilter: 'blur(24px) saturate(1.6)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)' }}>
-            {MOBILE_TABS.map(t => {
+            {MOBILE_TABS.filter(t => isOwner || !OWNER_ONLY_TABS.includes(t.id)).map(t => {
               const on = activeTab === t.id;
               const Icon = t.icon;
               return (

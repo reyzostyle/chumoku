@@ -1008,3 +1008,33 @@ button.row:active,
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
 }
+
+/* ─── Tracker (TrackerPage.tsx) ───────────────────────────────────────────── */
+.tracker-accounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border-radius: inherit; }
+.tracker-account { display: block; text-align: left; padding: 18px 20px; box-shadow: 1px 1px 0 var(--line); transition: background-color 0.15s ease; }
+.tracker-account:hover { background: var(--bg-raised-hover); }
+.tracker-bar { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, 0.22); transition: background-color 0.15s ease; }
+.tracker-bar:hover, .tracker-bar[data-last="true"] { background: var(--text); }
+
+.tracker-tr { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); align-items: center; gap: 8px 12px; padding: 12px 16px; }
+.tracker-tr > :first-child { grid-column: 1 / -1; }
+.tracker-th { display: none; color: var(--text-faint); }
+.tracker-table { background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.tracker-item + .tracker-item { border-top: 1px solid var(--line); }
+.tracker-item > button { transition: background-color 0.15s ease; }
+.tracker-item > button:hover, .tracker-item[data-open="true"] { background: var(--bg-raised-hover); }
+.tracker-item > button:focus-visible { outline: 2px solid var(--line-strong); outline-offset: -2px; }
+.tracker-cell { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tracker-more { padding: 4px 16px 18px; }
+.tracker-more dt { font-size: 12px; color: var(--text-faint); }
+.tracker-more dd { font-size: 14px; line-height: 1.45; margin-top: 2px; color: var(--text); }
+.tracker-thumb { flex-shrink: 0; width: 32px; height: 46px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05); color: var(--text-faint); }
+.tracker-thumb img { width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 640px) {
+  .tracker-accounts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tracker-tr { grid-template-columns: minmax(0, 1fr) repeat(var(--cols), 76px); }
+  .tracker-tr > :first-child { grid-column: auto; }
+  .tracker-th { display: grid; border-bottom: 1px solid var(--line); }
+  .tracker-cell { justify-content: flex-end; font-size: 14px; }
+  .tracker-more { padding-left: 60px; }
+}

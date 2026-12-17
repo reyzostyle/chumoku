@@ -5,6 +5,7 @@ import { HomePage } from './HomePage';
 import { AnalysisChat } from './AnalysisChat';
 import { SavedPage } from './SavedPage';
 import { RetentionPage } from './RetentionPage';
+import { TrackerPage } from './TrackerPage';
 import { UpgradePage } from './UpgradePage';
 import { SettingsPage } from './SettingsPage';
 import { PartnersPage } from './PartnersPage';
@@ -23,7 +24,7 @@ const EditPage = lazy(() => import('./EditPage'));
 // only reached by entering the admin code in Settings. AdminPage itself
 // re-checks the caller's email before rendering anything or fetching data.
 // 'home' also has no nav entry: it's reached from the brand row in the sidebar.
-const VALID_TABS: NavTab[] = ['home', 'analyze', 'saved', 'retention', 'competitors', 'edit', 'upgrade', 'partners', 'settings', 'admin', 'affiliate-admin'];
+const VALID_TABS: NavTab[] = ['home', 'analyze', 'saved', 'retention', 'competitors', 'tracker', 'edit', 'upgrade', 'partners', 'settings', 'admin', 'affiliate-admin'];
 
 // Tabs removed on 2026-09-29, and where anything still asking for them lands:
 // Projects became Saved, Analytics' channel numbers moved into Settings.
@@ -117,6 +118,7 @@ export function Dashboard() {
       {tab === 'saved' && <SavedPage />}
       {tab === 'retention' && <RetentionPage />}
       {tab === 'edit' && isOwner && <Suspense fallback={null}><EditPage /></Suspense>}
+      {tab === 'tracker' && isOwner && <TrackerPage />}
       {tab === 'competitors' && <CompetitorsPage />}
       {tab === 'upgrade' && <UpgradePage />}
       {tab === 'partners' && <PartnersPage />}
