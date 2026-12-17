@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { keepConnect as keep } from '../lib/connect';
 import { tracker } from '../lib/tracker';
 import { appOf } from '../../supabase/functions/_shared/mcp-auth.ts';
 import { AuthModal } from './AuthModal';
@@ -8,17 +9,6 @@ import { Button } from './Page';
 
 // Where Claude, Codex and the rest send a person to let them in (mcp/auth.ts is
 // the other half). Saying yes sends a one-time code back to the app that asked.
-
-// Signing in with Google leaves the page, so what was asked waits in this tab.
-const KEY = 'chumoku_connect', GOOD_MS = 15 * 60_000;
-const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify([Date.now(), window.location.search])); } catch { /* private mode */ } };
-export function waitingConnect(): string | null {
-  try {
-    const [at, search] = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') ?? [0, ''];
-    sessionStorage.removeItem(KEY);
-    return Date.now() - at < GOOD_MS ? `/connect${search}` : null;
-  } catch { return null; }
-}
 
 export function ConnectPage() {
   const { user, signOut } = useAuth();

@@ -68,7 +68,7 @@ export function PageHead({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="mb-6 sm:mb-10">
+    <header className="mb-6">
       {eyebrow && <p className="label-mono mb-4">{eyebrow}</p>}
       {/* The action sits beside the title on a wide screen and drops below it on
           a narrow one. Sharing a row with a segmented control was squeezing the
@@ -303,21 +303,6 @@ export function EditActions({ onSave, onCancel, saving }: {
         <Cancel className="w-4 h-4" />
       </button>
     </span>
-  );
-}
-
-// Loading is a skeleton of a page, not a spinner: a header and three plates
-// shimmering where the content will land, so the screen has its shape before
-// it has its data.
-export function Loading({ rows = 3 }: { rows?: number }) {
-  return (
-    <div aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-3 w-20 mb-4" />
-      <Skeleton className="h-8 w-72 max-w-full mb-10" />
-      <div className="flex flex-col gap-2.5">
-        {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-[68px] w-full" style={{ borderRadius: 'var(--r-md)' }} />)}
-      </div>
-    </div>
   );
 }
 

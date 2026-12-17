@@ -49,7 +49,7 @@ export function TableList({ boards, of }: { boards: Board[]; of: (b: Board) => A
         const list = of(b), t = totals(list, 30), by = change(list, 'views', 30);
         return (
           <a key={b.id} href={`#/b/${b.id}`} className="pl-row">
-            <span className="pl-who"><b>{b.name}</b><small className="flex items-center gap-1.5">
+            <span className="pl-who"><b>{b.name}</b><small className="!flex items-center gap-1.5">
               {list.length ? [...new Set(list.map(a => a.network))].slice(0, 5).map(n => <NetworkIcon key={n} network={n} className="w-3 h-3" />) : 'No accounts yet'}
             </small></span>
             <Num by={t.gained} text={count(Math.abs(t.gained ?? 0))}>{shown(t.followers)}</Num>

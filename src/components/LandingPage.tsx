@@ -64,10 +64,9 @@ export function LandingPage() {
           <div className={`${SECTION} flex items-center gap-4 py-3.5`}>
             <button
               onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center gap-2 font-black uppercase tracking-[0.14em] text-[14px] whitespace-nowrap"
-              style={{ color: 'var(--text)' }}
+              className="rail-brand !p-0 whitespace-nowrap"
             >
-              <img src="/chumoku-mark.png" alt="" className="h-[14px] w-auto flex-shrink-0" />
+              <img src="/chumoku-mark.png" alt="" />
               Chumoku
             </button>
 
@@ -94,8 +93,7 @@ export function LandingPage() {
               </button>
               <button
                 onClick={() => setAuthModal('signup')}
-                className="px-3.5 py-1.5 text-[13px] font-semibold rounded-full whitespace-nowrap transition-opacity hover:opacity-90"
-                style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                className="btn btn--primary btn--sm"
               >
                 Get started
               </button>
@@ -136,15 +134,14 @@ export function LandingPage() {
         <div className="dawn">
           <header className={`${SECTION} relative pt-32 sm:pt-28 pb-20 sm:pb-28`}>
             <Floats />
-            <h1 className="animate-fade-in-up text-center font-medium mx-auto" style={{ fontSize: 'clamp(2.5rem, 1.2rem + 5vw, 5rem)', letterSpacing: '-0.045em', lineHeight: 1 }}>
+            <h1 className="text-center font-medium mx-auto" style={{ fontSize: 'clamp(2.5rem, 1.2rem + 5vw, 5rem)', letterSpacing: '-0.045em', lineHeight: 1 }}>
               <span className="block">Social media</span>
               <span className="block">analytics overview</span>
             </h1>
-            <p className="animate-fade-in-up text-center text-[18px] sm:text-[21px] leading-[1.4] mt-6" style={{ color: 'var(--text-muted)' }}>
-              <span className="block">Every account on one screen.</span>
-              <span className="block text-balance">An agent that tells you what to post next.</span>
+            <p className="text-center text-[18px] sm:text-[21px] leading-[1.4] mt-6" style={{ color: 'var(--text-muted)' }}>
+              Every account on one screen.
             </p>
-            <form onSubmit={start} className="animate-fade-in-up delay-100 ask max-w-md mx-auto mt-9" style={{ alignItems: 'center' }}>
+            <form onSubmit={start} className="ask max-w-md mx-auto mt-9" style={{ alignItems: 'center' }}>
               <input
                 value={accounts} onChange={e => setAccounts(e.target.value)} placeholder="@name or profile link" aria-label="@name or profile link"
                 autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -153,7 +150,7 @@ export function LandingPage() {
               <button type="submit" className="!w-auto px-5 text-[14px] font-medium">Track</button>
             </form>
 
-            <div className="animate-fade-in-up delay-200 mt-14 sm:mt-20"><Window onOpen={() => setAuthModal('signup')} /></div>
+            <div className="mt-14 sm:mt-20"><Window onOpen={() => setAuthModal('signup')} /></div>
             <p className="text-[12px] text-center mt-4" style={{ color: 'var(--text-faint)' }}>Example numbers</p>
           </header>
         </div>
@@ -168,7 +165,6 @@ export function LandingPage() {
           <div className="glow mcp-panel">
             <div>
               <h2 className="land-h">Let your agent do the thinking.</h2>
-              <p className="text-[17px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and Claude or Codex knows every number you have.</p>
               <div className="mt-8"><McpConnect /></div>
             </div>
             <McpDemo />
@@ -178,7 +174,7 @@ export function LandingPage() {
         <section className={`${SECTION} pb-24 sm:pb-36`}><Watched /></section>
 
         <section className={`${SECTION} pb-24 sm:pb-36`}>
-          <div className="net-card">
+          <div className="card net-card">
             <h2 className="land-h text-center">{NETWORK_IDS.length} networks. One screen.</h2>
             <NetGrid />
           </div>
@@ -299,9 +295,9 @@ export function LandingPage() {
 function FAQSection() {
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <div style={{ borderTop: '1px solid var(--line)' }}>
+    <div className="card faq">
       {FAQS.map((f, i) => (
-        <div key={f.q} style={{ borderBottom: '1px solid var(--line)' }}>
+        <div key={f.q}>
           <button
             onClick={() => setOpen(open === i ? null : i)}
             className="w-full flex items-start gap-4 py-4 text-left"

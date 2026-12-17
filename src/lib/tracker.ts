@@ -1,5 +1,5 @@
 import { FUNCTIONS_URL, fetchWithRetry, getSessionToken } from './supabase';
-import type { Account, Board, Exchange, Plan, TrackerEvent } from '../../supabase/functions/_shared/tracker-core.ts';
+import type { Account, Board, Exchange, Plan } from '../../supabase/functions/_shared/tracker-core.ts';
 
 // The arithmetic lives beside the server code that uses the same numbers.
 export * from '../../supabase/functions/_shared/tracker-core.ts';
@@ -7,7 +7,6 @@ export * from '../../supabase/functions/_shared/tracker-core.ts';
 export interface TrackerState {
   boards: Board[];
   accounts: Account[];
-  events: TrackerEvent[];
   chat: Exchange[];
   plan: Plan;
   apps: string[];   // let in over MCP
@@ -19,7 +18,8 @@ export async function tracker<T = unknown>(action: string, body: object = {}, fa
   let res: Response;
   try {
     const token = await getSessionToken();
-    res = await fetchWithRetry(`${FUNCTIONS_URL}/${at}`, {
+    // Run next to the database: one answer is several questions to it.
+    res = await fetchWithRetry(`${FUNCTIONS_URL}/${at}?forceFunctionRegion=eu-west-1`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...body }),

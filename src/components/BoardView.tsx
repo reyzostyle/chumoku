@@ -45,7 +45,7 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
   );
   return (
     <Page>
-      <header className="mb-8">
+      <header className="mb-6">
         <div className="flex items-center justify-between gap-4">
           <TableTitle key={board.id} boards={boards} board={board} onNew={act.create} onRename={name => act.save({ name })} onDelete={act.remove} />
           {accounts.length > 0 && refresh('sm:!hidden flex-shrink-0')}
@@ -61,18 +61,18 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
       </header>
 
       {accounts.length === 0 ? (
-        <div className="plate p-5 sm:p-6"><AddAccounts onAdd={act.add} /></div>
+        <div className="card p-5 sm:p-6"><AddAccounts onAdd={act.add} /></div>
       ) : (<>
         <Summary accounts={accounts} period={board.period} />
-        <div className="tt-wrap">
+        <div className="card tt-wrap">
           <AccountList board={board} accounts={accounts} reading={reading} failed={failed} onSort={sort => act.save({ sort })} onOpen={act.open} />
           <div className="max-sm:hidden"><BoardTable board={board} accounts={accounts} reading={reading} failed={failed} act={act} /></div>
-          <div style={{ borderTop: '1px solid var(--line)' }}>
+          <div>
             <Collapse open={!adding}>
               <button type="button" className="tt-add" onClick={() => setAdding(true)}><Plus className="w-4 h-4" /> Add account</button>
             </Collapse>
             <Collapse open={adding}>
-              <div className="py-5">{adding && <AddAccounts onAdd={async t => { await act.add(t); setAdding(false); }} onCancel={() => setAdding(false)} />}</div>
+              <div className="p-5 sm:p-6" style={{ borderTop: '1px solid var(--line)' }}>{adding && <AddAccounts onAdd={async t => { await act.add(t); setAdding(false); }} onCancel={() => setAdding(false)} />}</div>
             </Collapse>
           </div>
         </div>

@@ -25,7 +25,7 @@ export function Summary({ accounts, period }: { accounts: Account[]; period: Per
   const t = totals(accounts, period), views = change(accounts, 'views', period), posts = change(accounts, 'posts', period);
   const days = dailyViews(accounts, period, undefined, true);
   return (
-    <section className="summary">
+    <section className="card summary">
       <dl className="stats">
         <div><dt>Followers</dt><dd>{shown(t.followers)}<Delta by={t.gained} text={count(Math.abs(t.gained ?? 0))} title={t.since ? `Since ${day(t.since)}` : undefined} /></dd></div>
         <div><dt>Views</dt><dd>{shown(t.views)}<Delta by={views} text={changeText(views)} title={before(period)} /></dd></div>

@@ -6,7 +6,7 @@ import { handOver } from './social.ts';
 import { readAccount, tiktokFile, type Run } from './tracker.ts';
 import {
   isOld, isShallow, periodOf, COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, planOf, profileUrl, score, shown, shownHandle, shortNumber, signed, sortAccounts, statsOf, totals, viewsGained,
-  type Account, type Board, type Day, type Exchange, type Plan, type Post, type Target, type TrackerEvent,
+  type Account, type Board, type Day, type Exchange, type Plan, type Post, type Target,
 } from './tracker-core.ts';
 
 // Everything a person can do, once. The page and the MCP server both call these.
@@ -53,15 +53,18 @@ const inParts = async <T>(ids: string[], get: (some: string[]) => PromiseLike<{ 
 
 export function trackerApi(db: any, userId: string, run: Run) {
   // ── Loading ────────────────────────────────────────────────────────────────
-  async function withDays(rows: Omit<Account, 'days'>[]): Promise<Account[]> {
-    if (!rows.length) return [];
-    const since = new Date(Date.now() - 31 * DAY_MS).toISOString().slice(0, 10);
-    const days = await inParts<any>(rows.map(r => r.id), some => db.from('tracker_days').select('account_id, day, followers, views')
-      .in('account_id', some).gte('day', since).order('day'));
-    const starts = (await inParts<any>(rows.map(r => r.id), some => db.rpc('tracker_starts', { p_ids: some }))).filter(d => d.day < since);
+  const withDays = async (rows: Omit<Account, 'days'>[]): Promise<Account[]> => join(rows, await daysOf(rows.map(r => r.id)));
+  const join = (rows: Omit<Account, 'days'>[], by: Map<string, Day[]>): Account[] => rows.map(r => ({ ...r, days: by.get(r.id) ?? [] }));
+  async function daysOf(ids: string[]): Promise<Map<string, Day[]>> {
     const by = new Map<string, Day[]>();
+    if (!ids.length) return by;
+    const since = new Date(Date.now() - 31 * DAY_MS).toISOString().slice(0, 10);
+    const [days, starts] = await Promise.all([
+      inParts<any>(ids, some => db.from('tracker_days').select('account_id, day, followers, views').in('account_id', some).gte('day', since).order('day')),
+      inParts<any>(ids, some => db.rpc('tracker_starts', { p_ids: some })).then(all => all.filter(d => d.day < since)),
+    ]);
     for (const d of [...starts, ...days].sort((x, y) => (x.day < y.day ? -1 : 1))) by.set(d.account_id, [...(by.get(d.account_id) ?? []), [d.day, d.followers, d.views]]);
-    return rows.map(r => ({ ...r, days: by.get(r.id) ?? [] }));
+    return by;
   }
 
   async function boards(): Promise<Board[]> {
@@ -75,19 +78,13 @@ export function trackerApi(db: any, userId: string, run: Run) {
   }
 
   async function open() {
-    let list = await boards();
-    if (!list.length) { await newBoard('My accounts'); list = await boards(); }
+    // What can be asked at the same time is: this is what the first screen waits for.
+    const [found, chat, p, apps] = await Promise.all([boards(), history(40), plan(), connected()]);
+    const list = found.length ? found : [await newBoard('My accounts')];
     const ids = [...new Set(list.flatMap(b => b.accounts))];
-    const [accounts, events, chat, p, apps] = await Promise.all([
-      ids.length ? db.from('tracker_accounts').select(ACCOUNT).in('id', ids).then(must).then(withDays) : [],
-      eventsFor(ids), history(40), plan(), connected(),
-    ]);
-    return { boards: list, accounts: accounts as Account[], events, chat, plan: p, apps };
+    const [rows, days] = await Promise.all([ids.length ? db.from('tracker_accounts').select(ACCOUNT).in('id', ids).then(must) : [], daysOf(ids)]);
+    return { boards: list, accounts: join(rows as Account[], days), chat, plan: p, apps };
   }
-
-  const eventsFor = async (ids: string[]): Promise<TrackerEvent[]> =>
-    (await inParts<TrackerEvent>(ids, some => db.from('tracker_events').select('id, account_id, kind, n, post, fresh, at').in('account_id', some).order('at', { ascending: false })))
-      .sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
   async function plan(): Promise<Plan> {
     const on = selling();

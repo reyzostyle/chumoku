@@ -1,5 +1,5 @@
 import { ArrowLeftOutlineIcon as ArrowLeft, ArrowRightUpOutlineIcon as ArrowUpRight } from '@solar-icons/react';
-import { postsByDate, formatDate, readingMinutes, type Post } from '../lib/blog';
+import { postBySlug, postsByDate, formatDate, readingMinutes, type Post } from '../lib/blog';
 import { BlogCover } from './BlogCover';
 
 // The public writing.
@@ -141,6 +141,11 @@ function Card({ post }: { post: Post }) {
       </div>
     </a>
   );
+}
+
+export function BlogRoute() {
+  const post = postBySlug(window.location.pathname.replace(/^\/blog\/?|\/$/g, ''));
+  return post ? <BlogPost post={post} /> : <BlogIndex />;
 }
 
 export function BlogIndex() {

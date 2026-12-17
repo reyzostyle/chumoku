@@ -24,7 +24,7 @@ function make(network: Network, followers: number, won: number, views: number, b
     return { views: v, likes: l, comments: Math.round(l / 18), posts: n, partial: false, vs: { views: [v, v / (1 + by)], likes: [l, l / (1 + by * 0.8)], comments: [l, l], posts: [n, Math.round(n * 0.85)] } as never };
   };
   return {
-    id: network, network, handle: 'yourname', name: NETWORKS[network].name, avatar: '/shorts/avatar.jpg', followers, problem: null,
+    id: network, network, handle: 'yourname', name: NETWORKS[network].name, avatar: '/shorts/avatar.webp', followers, problem: null,
     stats: {
       7: window(part, week.filter(Boolean).length), 30: window(1, posts), 90: long(90), 180: long(180), 365: long(365), covers: null, usual, last: new Date(Date.now() - 5 * 3_600_000).toISOString(),
       daily: Object.fromEntries(days.slice(-366).map((v, i) => [day(365 - i), [v, v ? 1 : 0]])),

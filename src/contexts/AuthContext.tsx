@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { supabase } from '../lib/supabase';
+import { arriving, storedUser, supabase } from '../lib/supabase';
+import { forgetTables } from '../lib/kept';
 import { User } from '@supabase/supabase-js';
 import { rememberLastEmail } from '../lib/user';
 
@@ -15,29 +16,24 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Known from the first paint on: nobody waits for a spinner to see the page.
+  // Only the way back from Google or an email has to wait for an answer.
+  const [user, setUser] = useState<User | null>(storedUser);
+  const [loading, setLoading] = useState(arriving);
 
   useEffect(() => {
-    let done = false;
-    const finish = (session: { user: User } | null) => {
-      if (done) return;
-      done = true;
-      setUser(session?.user ?? null);
-      setLoading(false);
-    };
-
     supabase.auth.getSession()
-      .then(({ data: { session } }) => { rememberLastEmail(session?.user?.email); finish(session); })
-      .catch(() => finish(null));
+      // An error here is the network: whoever was signed in still is.
+      .then(({ data: { session }, error }) => { rememberLastEmail(session?.user?.email); if (session || !error) setUser(session?.user ?? null); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+    // If getSession() hangs (navigator.locks held by another tab), go on.
+    const timeout = setTimeout(() => setLoading(false), 3000);
 
-    // Fallback: if getSession() hangs (e.g. navigator.locks contention across
-    // multiple tabs), don't block the UI on an infinite spinner.
-    const timeout = setTimeout(() => finish(null), 3000);
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       setLoading(false);
+      if (event === 'SIGNED_OUT') forgetTables();
       // Every way in lands here - password, Google, a confirmation link - so
       // this is the one place that has to remember who it was. See lib/user.ts
       // for why it is an email and not a session.

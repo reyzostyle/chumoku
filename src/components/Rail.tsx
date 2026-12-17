@@ -13,7 +13,7 @@ const kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { r
 // The left side on a wide screen. Closed it is the icons alone, in the places
 // they already had, so nothing jumps while it moves. On a phone the same panel
 // slides in from behind the menu button.
-export function Rail({ at, here, plan }: { at: Tab; here: string; plan: PlanName }) {
+export function Rail({ at, here, plan }: { at: Tab; here: string; plan: PlanName | null }) {
   const { user, signOut } = useAuth();
   const [closed, setClosed] = useState(kept);
   const [open, setOpen] = useState(false);
@@ -46,7 +46,7 @@ export function Rail({ at, here, plan }: { at: Tab; here: string; plan: PlanName
           {link('settings', '#/settings', 'Settings', <Settings />)}
         </nav>
         <div className="rail-me">
-          <a href="#/settings" title={email}><i>{email.slice(0, 1).toUpperCase()}</i><span><b>{email}</b>{PLANS[plan].label}</span></a>
+          <a href="#/settings" title={email}><i>{email.slice(0, 1).toUpperCase()}</i><span><b>{email}</b>{plan ? PLANS[plan].label : '\u00a0'}</span></a>
           <button type="button" className="icon-btn" onClick={() => signOut()} aria-label="Sign out" title="Sign out" tabIndex={closed ? -1 : 0}><Out className="w-4 h-4" /></button>
         </div>
       </aside>

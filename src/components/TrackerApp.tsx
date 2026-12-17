@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NETWORKS, PLANS, isOld, isShallow, tracker, type Account, type Board, type Exchange, type Period, type Post, type Target, type TrackerState } from '../lib/tracker';
+import { useAuth } from '../contexts/AuthContext';
 import { BETA_KEY } from '../lib/brand';
+import { keepTables, keptTables } from '../lib/kept';
 import { AccountSheet } from './AccountSheet';
 import { BoardView, type BoardActions } from './BoardView';
 import { ChatView } from './ChatView';
@@ -8,7 +10,8 @@ import { Overview } from './Overview';
 import { Rail, type Tab } from './Rail';
 import { SettingsView } from './SettingsView';
 import { UpgradeView } from './UpgradeView';
-import { Button, Loading, Page } from './Page';
+import { Button, Page } from './Page';
+import { Waiting } from './Waiting';
 
 // The whole product after signing in (2026-12-17): tables of accounts, a chat
 // about them and settings. The address holds where you are (#/b/<id>, #/all,
@@ -25,7 +28,11 @@ const AT_ONCE = 4;
 const without = (s: Set<string>, id: string) => { const n = new Set(s); n.delete(id); return n; };
 
 export function TrackerApp() {
-  const [data, setData] = useState<TrackerState | null>(null);
+  const me = useAuth().user!.id;
+  const [data, setData] = useState<TrackerState | null>(() => keptTables(me));
+  // Whether the server has answered yet, or these are the numbers from last time.
+  const [fresh, setFresh] = useState(false);
+  const changes = useRef(0);
   const [place, setPlace] = useState(readPlace);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -47,18 +54,28 @@ export function TrackerApp() {
         setToast(joined ? 'Pro is yours, for free' : 'That beta link has no places left');
       }
     } catch { /* tried again next time */ }
-    try { setData(await tracker<TrackerState>('open', {}, 'Could not open your tables.')); } catch (e) { setError((e as Error).message); }
+    try {
+      // Something changed here while the server was answering: ask again, or its
+      // answer would take the change back.
+      for (let tries = 0; tries < 3; tries++) {
+        const before = changes.current, d = await tracker<TrackerState>('open', {}, 'Could not open your tables.');
+        if (before !== changes.current && tries < 2) continue;
+        setData(d);
+        break;
+      }
+      setFresh(true);
+    } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
   // Back from paying: the plan changes when Stripe tells the server, which can
   // be a moment after the person is already here.
   const paid = useRef(new URLSearchParams(window.location.search).has('checkout') ? 6 : 0);
   useEffect(() => {
-    if (!data || !paid.current) return;
+    if (!data || !fresh || !paid.current) return;
     if (data.plan.name !== 'free' && !data.plan.beta) { paid.current = 0; window.history.replaceState(null, '', `/${window.location.hash}`); setToast(`You have ${PLANS[data.plan.name].label}`); return; }
     const t = setTimeout(() => { paid.current--; load(); }, 2000);
     return () => clearTimeout(t);
-  }, [data, load]);
+  }, [data, fresh, load]);
   useEffect(() => {
     const on = () => { setPlace(readPlace()); setAccount(null); main.current?.scrollTo(0, 0); };
     window.addEventListener('hashchange', on);
@@ -66,7 +83,15 @@ export function TrackerApp() {
   }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
 
-  const patch = useCallback((f: (d: TrackerState) => TrackerState) => setData(d => (d ? f(d) : d)), []);
+  useEffect(() => {
+    if (!data || !fresh) return;
+    const t = setTimeout(() => keepTables(me, data), 600);
+    return () => clearTimeout(t);
+  }, [data, fresh, me]);
+  // Old numbers on the page and no answer: say so without taking them away.
+  useEffect(() => { if (error && data) setToast(error); }, [error, data]);
+
+  const patch = useCallback((f: (d: TrackerState) => TrackerState) => { changes.current++; setData(d => (d ? f(d) : d)); }, []);
   const put = useCallback((list: Account[]) => patch(d => ({
     ...d, accounts: [...d.accounts.filter(a => !list.some(x => x.id === a.id)), ...list],
   })), [patch]);
@@ -101,20 +126,20 @@ export function TrackerApp() {
   // Opening a board reads what has gone old on it, once per visit.
   const visited = useRef<string | null>(null);
   useEffect(() => {
-    if (!board || visited.current === board.id) return;
+    if (!fresh || !board || visited.current === board.id) return;
     visited.current = board.id;
     read(onBoard.filter(a => a.problem !== 'not_found' && isOld(a)).map(a => a.id));
-  }, [board, onBoard, read]);
+  }, [fresh, board, onBoard, read]);
 
   // A long period reaches past the posts that were read: older ones are asked
   // for, once an account.
   const dug = useRef(new Set<string>());
   useEffect(() => {
-    if (!board) return;
+    if (!fresh || !board) return;
     const ids = onBoard.filter(a => isShallow(a, board.period) && !reading.has(a.id) && !dug.current.has(a.id)).map(a => a.id);
     ids.forEach(id => dug.current.add(id));
     read(ids, false, board.period);
-  }, [board, onBoard, reading, read]);
+  }, [fresh, board, onBoard, reading, read]);
 
   // ── Changing things: shown at once, taken back if the server says no ───────
   const attempt = async (work: Promise<unknown>) => { try { await work; } catch (e) { setToast((e as Error).message); load(); } };
@@ -160,8 +185,11 @@ export function TrackerApp() {
 
   if (!data) {
     return (
-      <div style={{ background: 'var(--bg-app)', minHeight: '100dvh' }}>
-        <Page>{error ? <div className="flex flex-col items-start gap-4"><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>{error}</p><Button size="sm" onClick={load}>Try again</Button></div> : <Loading rows={4} />}</Page>
+      <div className="app">
+        <Rail at={place.at === 'all' || place.at === 'board' ? 'accounts' : place.at} here="#/" plan={null} />
+        <main className="app-main">
+          {error ? <Page><div className="flex flex-col items-start gap-4"><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>{error}</p><Button size="sm" onClick={load}>Try again</Button></div></Page> : <Waiting at={place.at} />}
+        </main>
       </div>
     );
   }
@@ -173,7 +201,7 @@ export function TrackerApp() {
     <div className="app">
       <Rail at={at} here={here} plan={data.plan.name} />
 
-      <main ref={main} className="app-main" data-aura={place.at === 'upgrade' || place.at === 'chat' || undefined}>
+      <main ref={main} className="app-main">
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
           : place.at === 'settings' ? <SettingsView data={data} onDisconnect={async () => { await tracker('mcp.off'); patch(d => ({ ...d, apps: [] })); }} />
           : place.at === 'upgrade' ? <UpgradeView plan={data.plan} />

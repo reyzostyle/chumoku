@@ -1,6 +1,6 @@
 // Injects the build-time markup from src/prerender.tsx into the built HTML,
 // writing one file per public route. Run after `vite build` and the SSR build.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
 const DIST = 'dist';
@@ -36,6 +36,22 @@ const retitle = (html, title, description, path) =>
       `$1${description.replace(/"/g, '&quot;')}$2`,
     );
 
+// Each page is a file of its own, asked for by the main one. Named in the head it
+// comes at the same time instead of after: the app for whoever is signed in on
+// this device, the page itself for everyone else.
+const files = readdirSync(join(DIST, 'assets'));
+const file = name => {
+  const f = files.find(x => x.startsWith(`${name}-`) && x.endsWith('.js'));
+  if (!f) throw new Error(`No ${name} file in the build - was the page renamed?`);
+  return `/assets/${f}`;
+};
+const PAGE = { '/privacy': 'PrivacyPolicy', '/terms': 'TermsOfService' };
+const early = path => {
+  const own = file(path === '/' ? 'LandingPage' : PAGE[path] ?? 'BlogPage');
+  if (path !== '/') return `<link rel="modulepreload" href="${own}">`;
+  return `<script>(function(){var a=0;try{for(var k in localStorage)if(/^sb-.*-auth-token$/.test(k))a=1}catch(e){}var l=document.createElement('link');l.rel='modulepreload';l.href=a?'${file('TrackerApp')}':'${own}';document.head.appendChild(l)})()</script>`;
+};
+
 let count = 0;
 for (const route of routes) {
   if (!route.html || route.html.length < 500) {
@@ -54,6 +70,7 @@ for (const route of routes) {
   if (page === before) {
     throw new Error('Could not find the FAQPage block to replace - the placeholder in index.html has moved');
   }
+  page = page.replace('</head>', `  ${early(route.path)}\n  </head>`);
   page = page.replace('<div id="root"></div>', `<div id="root">${route.html}</div>`);
   if (!page.includes('id="root">')) {
     throw new Error(`Could not find the root div to fill for ${route.path}`);

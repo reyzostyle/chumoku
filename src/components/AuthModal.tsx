@@ -74,18 +74,8 @@ export function AuthModal({ initialMode, onClose, context }: {
     catch (err) { setError(err instanceof Error ? err.message : 'An error occurred'); setGoogleLoading(false); }
   };
 
-  // One field style for every input in the modal, on the same plate the rest of
-  // the page uses. Focus moves the hairline to --line-strong rather than
-  // painting a white border, which at this accent would be a glowing box.
-  const fieldProps = {
-    className: 'w-full px-4 py-2.5 rounded-[var(--r-sm)] text-sm',
-    style: { background: 'var(--bg-app)', border: '1px solid var(--line)', outline: 'none', color: 'var(--text)' },
-    onFocus: (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = 'var(--line-strong)'; },
-    onBlur: (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = 'var(--line)'; },
-  };
-
-  const primaryBtn = 'w-full py-2.5 rounded-[var(--r-sm)] font-semibold text-sm disabled:opacity-50';
-  const primaryStyle = { background: 'var(--accent)', color: 'var(--on-accent)' };
+  const fieldProps = { className: 'field w-full' };
+  const primaryBtn = 'btn btn--primary w-full';
 
   return (
     <div
@@ -94,26 +84,22 @@ export function AuthModal({ initialMode, onClose, context }: {
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md p-8 animate-scale-in"
-        style={{ background: 'var(--bg-raised)', border: '1px solid var(--line-strong)', borderRadius: 'var(--r-lg)' }}
+        className="card relative w-full max-w-[400px] px-7 py-8 animate-scale-in"
         onClick={e => e.stopPropagation()}
       >
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-[var(--r-sm)] transition-colors hover:text-[var(--text)]" style={{ color: 'var(--text-faint)' }}>
+        <button onClick={onClose} aria-label="Close" className="icon-btn absolute top-4 right-4">
           <X className="w-4 h-4" />
         </button>
 
         <div className="mb-6">
-          <p className="text-[19px] font-semibold tracking-tight mb-1" style={{ color: 'var(--text)' }}>
-            {emailSent ? 'Almost there' : mode === 'forgot' ? 'Reset password' : mode === 'login' ? 'Welcome back' : (context?.title ?? 'Create your account')}
+          <p className="text-[28px] leading-[34px] font-medium tracking-[-0.035em]">
+            {emailSent ? 'Check your email' : mode === 'forgot' ? 'Reset password' : mode === 'login' ? 'Welcome back' : (context?.title ?? 'Create your account')}
           </p>
-          <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-            {emailSent ? 'Confirm your email to activate your account.' : mode === 'forgot' ? "We'll send you a reset link." : mode === 'login' ? 'Sign in to your Chumoku account.' : (context?.sub ?? '')}
-          </p>
+          {context?.sub && mode === 'signup' && !emailSent && <p className="text-[14px] mt-2" style={{ color: 'var(--text-muted)' }}>{context.sub}</p>}
         </div>
 
         {emailSent ? (
           <div className="text-center py-2 animate-fade-in">
-            <p className="text-[15px] font-medium mb-2" style={{ color: 'var(--text)' }}>Check your email</p>
             <p className="text-[13px] mb-1" style={{ color: 'var(--text-muted)' }}>We sent a confirmation link to</p>
             <p className="text-[13px] font-medium mb-5" style={{ color: 'var(--text)' }}>{email}</p>
             <div className="p-3 mb-5 text-left" style={plate}>
@@ -125,13 +111,12 @@ export function AuthModal({ initialMode, onClose, context }: {
             <button
               onClick={() => { setEmailSent(false); setMode('login'); setPassword(''); }}
               className={`${primaryBtn} mb-3`}
-              style={primaryStyle}
+             
             >
               I confirmed my email, sign in
             </button>
             <button onClick={handleGoogle} disabled={googleLoading}
-              className="w-full flex items-center justify-center gap-3 px-4 py-2.5 rounded-[var(--r-sm)] font-medium text-sm transition-colors disabled:opacity-50"
-              style={{ background: 'var(--bg-app)', border: '1px solid var(--line)', color: 'var(--text)' }}
+              className="btn btn--secondary w-full"
             >
               {googleLoading ? <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--text-faint)' }} /> : <GoogleMark />}
               Or continue with Google
@@ -152,7 +137,7 @@ export function AuthModal({ initialMode, onClose, context }: {
             <form onSubmit={handleForgot} className="space-y-4">
               <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" required {...fieldProps} />
               {error && <p className="text-[13px] rounded-[var(--r-sm)] p-3" style={{ color: 'rgb(var(--danger-rgb))', background: 'rgba(var(--danger-rgb),0.08)', border: '1px solid rgba(var(--danger-rgb),0.2)' }}>{error}</p>}
-              <button type="submit" disabled={loading} className={primaryBtn} style={primaryStyle}>
+              <button type="submit" disabled={loading} className={primaryBtn}>
                 {loading ? 'Sending...' : 'Send reset link'}
               </button>
               <div className="text-center">
@@ -190,7 +175,7 @@ export function AuthModal({ initialMode, onClose, context }: {
                 </div>
               )}
               {error && <p className="text-[13px] rounded-[var(--r-sm)] p-3" style={{ color: 'rgb(var(--danger-rgb))', background: 'rgba(var(--danger-rgb),0.08)', border: '1px solid rgba(var(--danger-rgb),0.2)' }}>{error}</p>}
-              <button type="submit" disabled={loading || googleLoading} className={primaryBtn} style={primaryStyle}>
+              <button type="submit" disabled={loading || googleLoading} className={primaryBtn}>
                 {loading ? 'Loading...' : mode === 'login' ? 'Sign in' : 'Create account'}
               </button>
             </form>
@@ -202,8 +187,7 @@ export function AuthModal({ initialMode, onClose, context }: {
             </div>
 
             <button onClick={handleGoogle} disabled={googleLoading || loading}
-              className="w-full flex items-center justify-center gap-3 px-4 py-2.5 rounded-[var(--r-sm)] font-medium text-sm disabled:opacity-50"
-              style={{ background: 'var(--bg-app)', border: '1px solid var(--line)', color: 'var(--text)' }}
+              className="btn btn--secondary w-full"
             >
               {googleLoading ? <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--text-faint)' }} /> : <GoogleMark />}
               {googleLoading ? 'Redirecting...' : 'Continue with Google'}

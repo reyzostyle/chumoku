@@ -5,7 +5,8 @@ import { Refusal, trackerApi } from '../_shared/tracker-api.ts';
 // The page's one endpoint: {action, ...}. What each action does is in
 // _shared/tracker-api.ts; this only says who is asking.
 
-const CORS = corsHeaders({ methods: 'POST, OPTIONS' });
+// The browser may skip asking for permission before every request for a day.
+const CORS = { ...corsHeaders({ methods: 'POST, OPTIONS' }), 'Access-Control-Max-Age': '86400' };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
@@ -14,9 +15,11 @@ export async function handle(req: Request, db: any, run: Run): Promise<Response>
   if (req.method === 'OPTIONS') return new Response(null, { status: 200, headers: CORS });
   try {
     const token = req.headers.get('Authorization')?.replace('Bearer ', '');
-    const { data: { user } } = token ? await db.auth.getUser(token) : { data: { user: null } };
-    if (!user) return json({ error: 'Sign in again.' }, 401);
-    const api = trackerApi(db, user.id, run);
+    // The signature is checked here, without a trip to the auth server.
+    const { data } = token ? await db.auth.getClaims(token).catch(() => ({ data: null })) : { data: null };
+    const user = data?.claims?.sub;
+    if (!user || data.claims.role !== 'authenticated') return json({ error: 'Sign in again.' }, 401);
+    const api = trackerApi(db, user, run);
     const b = await req.json().catch(() => ({}));
     switch (b.action) {
       case 'open': return json(await api.open());

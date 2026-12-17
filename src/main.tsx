@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
+import App, { loadPage } from './App.tsx';
 import './index.css';
 import { migrateStorageKeys } from './lib/brand';
 import { captureIntents } from './lib/intents';
@@ -13,8 +13,9 @@ migrateStorageKeys();
 // old key. Before render, so Dashboard's first tab can already see it.
 captureIntents();
 
-createRoot(document.getElementById('root')!).render(
+// Show it either way: without the file the page itself tries once more.
+loadPage().catch(() => {}).then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>
-);
+));

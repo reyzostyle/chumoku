@@ -13,9 +13,7 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="theme-color" content="#0a0a0a" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
     <title>Chumoku - Social media analytics overview</title>
     <meta name="description" content="Every social account on one screen, and an agent that knows your numbers, watches your videos and tells you what to post next. Works with Claude and Codex over MCP." />
     <meta property="og:title" content="Chumoku - Social media analytics overview" />
@@ -161,6 +159,9 @@
       // session is on this device, clear the placeholder immediately: they are
       // going to the dashboard, not the pitch.
       try {
+        // This file also answers for addresses that were not written out ahead.
+        var own = document.querySelector('link[rel=canonical]');
+        if (/access_token=/.test(location.hash) || (own && new URL(own.href).pathname.replace(/\/$/, '') !== location.pathname.replace(/\/$/, ''))) document.getElementById('root').innerHTML = '';
         for (var i = 0; i < localStorage.length; i++) {
           var k = localStorage.key(i);
           if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > 0) {

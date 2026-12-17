@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type User } from '@supabase/supabase-js';
 
 // The project, in one place. It was spelled out in twelve files under four
 // different names - FN, FN_BASE, FUNCTIONS_URL, SUPABASE_FUNCTIONS_URL - plus
@@ -26,6 +26,19 @@ const supabaseUrl = env(import.meta.env.VITE_SUPABASE_URL) || 'https://ezlousklk
 const supabaseAnonKey = env(import.meta.env.VITE_SUPABASE_ANON_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV6bG91c2tsa3NpcHZ3dWlucHpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM2ODk3MTAsImV4cCI6MjA4OTI2NTcxMH0.r_z3gUdUkwBYph5igLxr2O_qD4K9morPVQwm0fuSsrg';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+// Who was signed in here, read from this device at once. supabase-js answers
+// the same question later, when it has checked the session and renewed it.
+export function storedUser(): User | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(`sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`) ?? 'null');
+    return s?.refresh_token && s.user?.id ? s.user : null;
+  } catch { return null; }
+}
+
+// Back from Google or from a link in an email: the address itself says who it is
+// and the answer takes a moment.
+export const arriving = () => typeof window !== 'undefined' && (window.location.pathname.startsWith('/auth/callback') || /[#&?](access_token|code)=/.test(window.location.hash + window.location.search) && window.location.pathname === '/');
 
 // Every edge function is called as `${FUNCTIONS_URL}/<name>`. Import this
 // rather than writing the host again.

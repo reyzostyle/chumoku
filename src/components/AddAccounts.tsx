@@ -47,11 +47,11 @@ export function AddAccounts({ onAdd, onCancel }: { onAdd: (targets: Target[]) =>
   const unreadable = input.trim() !== '' && !targets.length && !names.length;
   return (
     <form onSubmit={submit}>
-      <div className="flex gap-2">
+      <div className="flex max-[359px]:flex-wrap gap-2">
         <input
           value={input} onChange={e => setInput(e.target.value)} autoFocus disabled={busy}
           placeholder="@name or link" aria-label="@name or link"
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field flex-1 min-w-0"
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field flex-1 min-w-0 max-[359px]:basis-full"
         />
         <Button type="submit" variant="primary" disabled={!targets.length || asksWhere || busy}>
           {busy ? 'Adding' : targets.length > 1 ? `Add ${targets.length}` : 'Add'}

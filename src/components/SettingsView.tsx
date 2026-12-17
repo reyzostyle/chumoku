@@ -17,14 +17,14 @@ export function SettingsView({ data, onDisconnect }: { data: TrackerState; onDis
     <Page>
       <PageHead title="Settings" />
       <Mcp apps={data.apps} onDisconnect={onDisconnect} />
-      <div className="set-list">
+      <div className="card set-list">
         <Plan data={data} />
         <SignIn />
         <Row label="Support"><a className="set-link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></Row>
         <Row label="Discord"><a className="set-link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Open<Out className="w-3.5 h-3.5" /></a></Row>
         <DeleteAccount />
       </div>
-      <p className="text-[13px] mt-6 flex gap-5" style={MUTED}>
+      <p className="text-[13px] mt-5 px-5 sm:px-6 flex gap-5" style={MUTED}>
         <a className="hover:text-[var(--text)]" href="/privacy">Privacy</a>
         <a className="hover:text-[var(--text)]" href="/terms">Terms</a>
       </p>

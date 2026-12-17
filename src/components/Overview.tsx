@@ -15,10 +15,11 @@ export function Overview({ boards, accounts, onNew, onDelete }: { boards: Board[
   const all = accounts.filter(a => boards.some(b => b.accounts.includes(a.id)));
   return (
     <Page>
-      <header className="mb-6 sm:mb-8"><TableTitle boards={boards} board={null} onNew={onNew} onDelete={onDelete} /></header>
+      <header className="mb-6"><TableTitle boards={boards} board={null} onNew={onNew} onDelete={onDelete} /></header>
       <Summary accounts={all} period={30} />
+      <div className="card tt-wrap">
       <TableList boards={boards} of={of} />
-      <div className="tt-wrap overflow-x-auto max-sm:hidden">
+      <div className="overflow-x-auto max-sm:hidden">
         <table className="tt">
           <thead><tr><th scope="col"><span className="sr-only">Table</span></th>{['Followers', 'Views', 'Likes', 'Posts'].map(h => <th key={h} scope="col"><span className="text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>{h}</span></th>)}<td className="tt-x" /></tr></thead>
           <tbody>
@@ -47,6 +48,7 @@ export function Overview({ boards, accounts, onNew, onDelete }: { boards: Board[
             })}
           </tbody>
         </table>
+      </div>
       </div>
     </Page>
   );

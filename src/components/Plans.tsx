@@ -20,7 +20,7 @@ export function Plans({ names = ['free', 'pro', 'unlimited'], current, off = [],
     <div className="plans-pick"><Seg<PlanName> options={names.map(n => ({ id: n, label: PLANS[n].label }))} value={on} onChange={setOn} /></div>
     <div className="plans" data-count={names.length}>
       {names.map(n => (
-        <div key={n} className="plan" data-on={n === on}>
+        <div key={n} className="card plan" data-on={n === on}>
           <p className="plan-name">{PLANS[n].label}</p>
           <p className="plan-price">${PLANS[n].price}{n !== 'free' && <span> a month</span>}</p>
           <ul>
