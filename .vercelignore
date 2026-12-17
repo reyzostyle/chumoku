@@ -9,7 +9,13 @@ extension
 dist-extension
 dist
 dist-ssr
-supabase
+# All of the backend except the arithmetic the page shares with it.
+supabase/*
+!supabase/functions
+supabase/functions/*
+!supabase/functions/_shared
+supabase/functions/_shared/*
+!supabase/functions/_shared/tracker-core.ts
 *.mp4
 *.mov
 .preview
