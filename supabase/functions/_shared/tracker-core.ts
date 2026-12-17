@@ -146,6 +146,11 @@ export type PlanName = keyof typeof PLANS;
 export const planOf = (stored: string | null | undefined): PlanName => (!stored || stored === 'free' ? 'free' : stored === 'agency' ? 'unlimited' : 'pro');
 export interface Plan { name: PlanName; billing: boolean; messages: number; videos: number }
 
+// Whether opening a table reads an account again: after twelve hours, or when
+// what is saved is from before numbers were compared with the period before.
+export const isOld = (a: Pick<Account, 'synced_at' | 'stats'>, now = Date.now()) =>
+  !a.synced_at || now - Date.parse(a.synced_at) >= 12 * 3_600_000 || (!!a.stats && a.stats[30].vs === undefined);
+
 // ── Arithmetic ───────────────────────────────────────────────────────────────
 const DAY = 86_400_000;
 const YOUNG = 3 * DAY;   // younger than this, a post is still collecting its views

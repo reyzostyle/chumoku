@@ -1,6 +1,6 @@
 import { PLANS } from '../lib/tracker';
 import { ArrowLeftOutlineIcon as ArrowLeft } from '@solar-icons/react';
-import { SUPPORT_EMAIL, SELLING } from '../lib/brand';
+import { SUPPORT_EMAIL } from '../lib/brand';
 
 const UPDATED = 'December 17, 2026';
 
@@ -82,7 +82,7 @@ export function TermsOfService() {
 
           <Section title="6. Payments and subscriptions">
             <p>
-              {SELLING ? 'The free plan has the limits shown on the site.' : 'The tracker is currently free, within usage limits.'} Paid plans, where offered, are billed
+              The free plan has the limits shown on the site. Paid plans, where offered, are billed
               through Stripe. Subscriptions renew automatically until cancelled. Fees
               are non-refundable except where required by law. We may change pricing with reasonable notice;
               changes apply to subsequent billing periods.

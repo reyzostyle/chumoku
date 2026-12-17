@@ -29,7 +29,7 @@ export function UpgradeView({ plan }: { plan: TrackerState['plan'] }) {
   const { label } = PLANS[plan.name];
   return (
     <Page>
-      <PageHead title={plan.name === 'unlimited' ? 'Plans' : 'Upgrade'} subtitle={plan.billing ? undefined : 'Pro is free while Chumoku is new.'} />
+      <PageHead title={plan.name === 'unlimited' ? 'Plans' : 'Upgrade'} />
       {sure && (
         <div className="mb-6"><Confirm
           text={sure === 'unlimited' ? `$${PLANS.unlimited.price} a month from now, less what is left of ${label}.` : `$${PLANS[sure].price} a month. What is left of ${label} comes off the next bills.`}

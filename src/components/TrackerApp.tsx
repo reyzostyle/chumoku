@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
-import { NETWORKS, PLANS, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
+import { NETWORKS, PLANS, isOld, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
 import { AccountSheet } from './AccountSheet';
 import { BoardView, type BoardActions } from './BoardView';
 import { ChatView } from './ChatView';
@@ -21,7 +21,6 @@ const readPlace = (): Place => {
 };
 const go = (hash: string) => { window.location.hash = hash; };
 
-const STALE_MS = 12 * 3_600_000;
 const AT_ONCE = 4;
 const without = (s: Set<string>, id: string) => { const n = new Set(s); n.delete(id); return n; };
 
@@ -95,7 +94,7 @@ export function TrackerApp() {
   useEffect(() => {
     if (!board || visited.current === board.id) return;
     visited.current = board.id;
-    read(onBoard.filter(a => a.problem !== 'not_found' && (!a.synced_at || Date.now() - Date.parse(a.synced_at) > STALE_MS)).map(a => a.id));
+    read(onBoard.filter(a => a.problem !== 'not_found' && isOld(a)).map(a => a.id));
   }, [board, onBoard, read]);
 
   // ── Changing things: shown at once, taken back if the server says no ───────
@@ -157,7 +156,7 @@ export function TrackerApp() {
 
       <main ref={main} className="app-main">
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
-          : place.at === 'settings' ? <SettingsView data={data} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
+          : place.at === 'settings' ? <SettingsView data={data} onDisconnect={async () => { await tracker('mcp.off'); patch(d => ({ ...d, apps: [] })); }} />
           : place.at === 'upgrade' ? <UpgradeView plan={data.plan} />
           : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} onNew={newBoard} onDelete={removeBoard} />
           : board ? (

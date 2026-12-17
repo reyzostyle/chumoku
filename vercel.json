@@ -3,8 +3,14 @@
     { "source": "/guides", "destination": "/blog", "permanent": true },
     { "source": "/guides/:slug", "destination": "/blog/:slug", "permanent": true }
   ],
+  "headers": [
+    { "source": "/connect", "headers": [{ "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" }, { "key": "X-Robots-Tag", "value": "noindex" }] }
+  ],
   "rewrites": [
-    { "source": "/mcp/:key", "destination": "https://ezlousklksipvwuinpzq.supabase.co/functions/v1/mcp?key=:key" },
+    { "source": "/mcp", "destination": "https://ezlousklksipvwuinpzq.supabase.co/functions/v1/mcp" },
+    { "source": "/oauth/:path", "destination": "https://ezlousklksipvwuinpzq.supabase.co/functions/v1/mcp/oauth/:path" },
+    { "source": "/.well-known/oauth-protected-resource/:path*", "destination": "https://ezlousklksipvwuinpzq.supabase.co/functions/v1/mcp/oauth/resource" },
+    { "source": "/.well-known/oauth-authorization-server/:path*", "destination": "https://ezlousklksipvwuinpzq.supabase.co/functions/v1/mcp/oauth/server" },
     { "source": "/((?!\\.well-known/).*)", "destination": "/index.html" }
   ]
 }

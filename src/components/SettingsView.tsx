@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react';
-import { ArrowRightUpOutlineIcon as Out, CopyOutlineIcon as Copy } from '@solar-icons/react';
+import { ArrowRightUpOutlineIcon as Out } from '@solar-icons/react';
 import { useAuth } from '../contexts/AuthContext';
 import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
 import { FUNCTIONS_URL, getSessionToken, supabase } from '../lib/supabase';
-import { PLANS, tracker, type TrackerState } from '../lib/tracker';
+import { PLANS, type TrackerState } from '../lib/tracker';
 import { Confirm } from './AccountSheet';
 import { Check } from './BrandIcons';
-import { Button, Page, PageHead, Seg } from './Page';
+import { McpConnect } from './McpConnect';
+import { Button, Page, PageHead } from './Page';
 import { bill, type Sub } from './UpgradeView';
 
 const RED = { color: 'rgb(var(--danger-rgb))' }, MUTED = { color: 'var(--text-muted)' };
 
-export function SettingsView({ data, onConnected }: { data: TrackerState; onConnected: (at: string | null) => void }) {
+export function SettingsView({ data, onDisconnect }: { data: TrackerState; onDisconnect: () => Promise<void> }) {
   return (
     <Page>
       <PageHead title="Settings" />
+      <Mcp apps={data.apps} onDisconnect={onDisconnect} />
       <div className="set-list">
         <Plan data={data} />
-        <Mcp connectedAt={data.connectedAt} onConnected={onConnected} />
         <SignIn />
         <Row label="Support">
           <span className="flex flex-wrap gap-x-6 gap-y-2">
@@ -83,51 +84,19 @@ function Plan({ data }: { data: TrackerState }) {
   );
 }
 
-// One link for every app. It is shown once, when it is made: the server keeps
-// only its hash.
-function Mcp({ connectedAt, onConnected }: { connectedAt: string | null; onConnected: (at: string | null) => void }) {
-  const [link, setLink] = useState('');
-  const [app, setApp] = useState<'claude' | 'codex'>('claude');
-  const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState(false);
+// The one thing here worth looking at, so it is a card and not a row.
+function Mcp({ apps, onDisconnect }: { apps: string[]; onDisconnect: () => Promise<void> }) {
   const [error, setError] = useState('');
-  const make = async () => {
-    setBusy(true); setError('');
-    try {
-      const { key } = await tracker<{ key: string }>('key.new');
-      setLink(`${window.location.origin}/mcp/${key}`);
-      setCopied(false);
-      onConnected(new Date().toISOString());
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-  };
-  const off = async () => {
-    setError('');
-    try { await tracker('key.delete'); setLink(''); onConnected(null); } catch (e) { setError((e as Error).message); }
-  };
-  const paste = app === 'claude' ? link : `codex mcp add chumoku --url ${link}`;
+  const off = async () => { setError(''); try { await onDisconnect(); } catch (e) { setError((e as Error).message); } };
   return (
-    <Row
-      label="MCP" error={error}
-      action={<>
-        {connectedAt && <Button size="sm" variant="text" onClick={off}>Turn off</Button>}
-        <Button size="sm" variant="secondary" onClick={make} disabled={busy}>{connectedAt ? 'New link' : 'Get link'}</Button>
-      </>}
-      more={link && (
-        <>
-          <Seg options={[{ id: 'claude', label: 'Claude' }, { id: 'codex', label: 'Codex' }]} value={app} onChange={a => { setApp(a); setCopied(false); }} />
-          <div className="flex gap-2 mt-3">
-            <input readOnly value={paste} aria-label="What to paste" className="field flex-1 min-w-0" onFocus={e => e.currentTarget.select()} />
-            <Button variant="primary" onClick={async () => { try { await navigator.clipboard.writeText(paste); setCopied(true); } catch { setError('Select it and copy it.'); } }}>
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{copied ? 'Copied' : 'Copy'}
-            </Button>
-          </div>
-          <p className="set-note !mt-3">{app === 'claude' ? 'In Claude: Settings, Connectors, Add custom connector.' : 'Run it in a terminal, or add the link in the Codex app under Settings, MCP servers, as Streamable HTTP.'} Shown only now, so keep it private.</p>
-        </>
-      )}
-    >
-      <p>{connectedAt ? 'On' : 'Off'}</p>
-      <p className="set-note">{connectedAt ? `Link made ${date(connectedAt)}. A new one replaces it.` : 'Lets Claude, Codex and other AI apps see your numbers'}</p>
-    </Row>
+    <section className="glow set-mcp">
+      <div>
+        <h2 className="text-[22px] leading-[28px] font-medium tracking-tight">Use it in Claude or Codex</h2>
+        {apps.length > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-[14px]"><span className="flex items-center gap-2"><Check className="w-4 h-4" style={{ color: 'var(--process)' }} />{apps.join(', ')} connected</span><Button size="sm" variant="text" onClick={off}>Disconnect</Button></p>}
+        {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}
+      </div>
+      <McpConnect />
+    </section>
   );
 }
 

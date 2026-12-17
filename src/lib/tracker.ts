@@ -10,7 +10,7 @@ export interface TrackerState {
   events: TrackerEvent[];
   chat: Exchange[];
   plan: Plan;
-  connectedAt: string | null;   // when the link for Claude and Codex was made
+  apps: string[];   // let in over MCP
 }
 
 // Everything the page asks for goes through one function. The server words only

@@ -29,8 +29,8 @@ export async function handle(req: Request, db: any, run: Run): Promise<Response>
       case 'posts': return json(await api.posts(b.account));
       case 'chat': return json(await api.chat(b.question));
       case 'chat.clear': await api.clearChat(); return json({});
-      case 'key.new': return json({ key: await api.newKey() });
-      case 'key.delete': await api.deleteKey(); return json({});
+      case 'mcp.allow': return json({ code: await api.letIn(String(b.client), String(b.redirect), String(b.challenge)) });
+      case 'mcp.off': await api.disconnect(); return json({});
     }
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {

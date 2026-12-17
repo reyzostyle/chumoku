@@ -1,13 +1,13 @@
 import type { Run } from '../_shared/tracker.ts';
-import { Refusal, counts, hash, table, targetsFrom, trackerApi } from '../_shared/tracker-api.ts';
+import { CORS, SITE, auth, ownerOf, wantsToken } from './auth.ts';
+import { Refusal, counts, table, targetsFrom, trackerApi } from '../_shared/tracker-api.ts';
 import { type Board } from '../_shared/tracker-core.ts';
 
 // The tracker for Claude and any other MCP client: streamable HTTP, one JSON
-// answer per request, no session. The personal link carries the key
-// (chumoku.co/mcp/chk_...), so adding it is pasting one address; clients that
-// can send a header may use Authorization instead.
+// answer per request, no session. The address is the same for everyone,
+// chumoku.co/mcp: an app without a token is told where to ask for one (auth.ts),
+// and the person says yes on chumoku.co/connect.
 
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 const text = (description: string) => ({ type: 'string', description });
@@ -102,19 +102,20 @@ async function use(api: ReturnType<typeof trackerApi>, name: string, a: any): Pr
 export async function handle(req: Request, db: any, run: Run): Promise<Response> {
   const reply = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (req.method !== 'POST') return reply({ error: 'This address is for an MCP client. Paste it into Claude or Codex.' }, 405);
+  const asked = await auth(req, db);
+  if (asked) return asked;
+  // A person who opened the address in a browser.
+  if (req.method === 'GET' && req.headers.get('Accept')?.includes('text/html')) return new Response(null, { status: 302, headers: { Location: SITE } });
+  const owner = await ownerOf(req, db);
+  if (!owner) return wantsToken();
+  if (req.method !== 'POST') return reply({ error: 'This address takes POST.' }, 405);
 
   // deno-lint-ignore no-explicit-any
   const m: any = await req.json().catch(() => null);
   const rpc = (body: Record<string, unknown>, status = 200) => reply({ jsonrpc: '2.0', id: m?.id ?? null, ...body }, status);
   if (!m || typeof m.method !== 'string') return rpc({ error: { code: -32600, message: 'Invalid request' } }, 400);
 
-  const url = new URL(req.url);
-  const key = url.searchParams.get('key') ?? req.headers.get('Authorization')?.replace(/^Bearer /i, '') ?? '';
-  const owner = key.startsWith('chk_') ? (await db.from('tracker_keys').select('user_id').eq('hash', await hash(key)).maybeSingle()).data : null;
-  if (!owner) return rpc({ error: { code: -32001, message: 'This link no longer works. Make a new one in Chumoku settings.' } }, 403);
-
-  const api = trackerApi(db, owner.user_id, run);
+  const api = trackerApi(db, owner, run);
 
   if (m.id === undefined) return reply(null, 202);   // a notification wants no answer
   switch (m.method) {

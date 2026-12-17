@@ -3,13 +3,13 @@ import {
   AltArrowDownOutlineIcon as ChevronDown, CloseCircleOutlineIcon as X,
   HamburgerMenuOutlineIcon as Menu, LetterOutlineIcon as Mail,
 } from '@solar-icons/react';
-import { DISCORD_URL, SELLING, SUPPORT_EMAIL } from '../lib/brand';
+import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
 import { FAQS } from '../lib/faq';
 import { NETWORKS, NETWORK_IDS, PLANS } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
 import { AuthModal } from './AuthModal';
-import { Claude, Codex } from './BrandIcons';
-import { Features, Floats, McpDemo, Who, Window } from './LandingParts';
+import { Floats, McpDemo, Who, Window } from './LandingParts';
+import { McpConnect } from './McpConnect';
 import { NetworkIcon } from './NetworkIcon';
 import { Plans } from './Plans';
 
@@ -23,7 +23,7 @@ const SOCIALS = [
   { label: 'Instagram', href: 'https://www.instagram.com/chumokuhq/' },
   { label: 'TikTok', href: 'https://www.tiktok.com/@chumokuhq' },
 ];
-const navLinks = [{ label: 'Features', id: 'features' }, { label: 'Pricing', id: 'pricing' }, { label: 'MCP', id: 'mcp' }, { label: 'FAQ', id: 'faq' }];
+const navLinks = [{ label: 'Pricing', id: 'pricing' }, { label: 'MCP', id: 'mcp' }, { label: 'FAQ', id: 'faq' }];
 
 export function LandingPage() {
   const [authModal, setAuthModal] = useState<null | 'login' | 'signup'>(null);
@@ -133,8 +133,7 @@ export function LandingPage() {
               <span className="block">Post everywhere.</span>
               <span className="block">Know what works.</span>
             </h1>
-            <p className="animate-fade-in-up delay-100 text-center text-balance text-[16px] sm:text-[18px] leading-relaxed max-w-[34ch] sm:max-w-[46ch] mx-auto mt-5" style={{ color: 'var(--text-muted)' }}>All your accounts in one place, and an AI that has seen every number.</p>
-            <form onSubmit={start} className="animate-fade-in-up delay-100 ask max-w-md mx-auto mt-8" style={{ alignItems: 'center' }}>
+            <form onSubmit={start} className="animate-fade-in-up delay-100 ask max-w-md mx-auto mt-9" style={{ alignItems: 'center' }}>
               <input
                 value={accounts} onChange={e => setAccounts(e.target.value)} placeholder="@name or profile link" aria-label="@name or profile link"
                 autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -142,7 +141,6 @@ export function LandingPage() {
               />
               <button type="submit" className="!w-auto px-5 text-[14px] font-medium">Track</button>
             </form>
-            <p className="animate-fade-in-up delay-100 text-[13px] text-center mt-3" style={{ color: 'var(--text-muted)' }}>{SELLING ? `Free for ${PLANS.free.accounts} accounts` : 'Free while it is new'}</p>
 
             <div className="animate-fade-in-up delay-200 mt-14 sm:mt-20"><Window onOpen={() => setAuthModal('signup')} /></div>
             <p className="text-[12px] text-center mt-4" style={{ color: 'var(--text-faint)' }}>Example numbers</p>
@@ -156,11 +154,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="features" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
-          <h2 className="land-h mb-9 sm:mb-12">Stop checking<br />five apps.</h2>
-          <Features />
-        </section>
-
         <section className={`${SECTION} pb-20 sm:pb-32`}>
           <h2 className="land-h mb-9 sm:mb-12">Made for you if</h2>
           <Who />
@@ -168,11 +161,11 @@ export function LandingPage() {
 
         {/* ── MCP: what it is, how it is done, what it is like ──────────────── */}
         <section id="mcp" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
-          <div className="mcp-panel">
+          <div className="glow mcp-panel">
             <div>
               <h2 className="land-h">Your AI has never seen your channel.</h2>
               <p className="text-[16px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and it knows your numbers.</p>
-              <p className="flex items-center gap-5 mt-8 text-[14px] font-medium"><span className="flex items-center gap-2"><Claude className="w-5 h-5" />Claude</span><span className="flex items-center gap-2"><Codex className="w-5 h-5" />Codex</span></p>
+              <div className="mt-8"><McpConnect /></div>
             </div>
             <McpDemo />
           </div>

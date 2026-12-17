@@ -22,7 +22,7 @@ does not post and does not generate video.
 - Chat: questions about every account at once, answered from its numbers. When the
   question is about a video, the video is watched.
 - Change: views, likes and posts against the same number of days before.
-- MCP: a personal link for Claude, Codex and other AI apps from Settings. Any MCP client can read the
+- MCP: https://chumoku.co/mcp for Claude, Codex and ChatGPT. After signing in, the app can read the
   accounts and posts, add accounts and have a video watched.
 
 Not every network shows every number: LinkedIn, Threads and Bluesky do not show
@@ -31,7 +31,7 @@ is older than twelve hours, or on refresh. Growth appears from the second day on
 
 ## Pricing
 
-Free right now.
+Free for 3 accounts, MCP included. Pro is $9 a month for 20 accounts and chat. Unlimited is $19 a month, within fair use.
 
 ## Writing
 

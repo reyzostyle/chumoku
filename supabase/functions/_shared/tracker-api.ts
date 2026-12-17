@@ -1,10 +1,11 @@
 // deno-lint-ignore-file no-explicit-any
 import { watchVideo } from './analyze-video.ts';
 import { callLLMWithTools } from './llm.ts';
+import { appOf } from './mcp-auth.ts';
 import { handOver } from './social.ts';
 import { readAccount, tiktokFile, type Run } from './tracker.ts';
 import {
-  COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, planOf, profileUrl, score, shown, shownHandle, shortNumber, signed, sortAccounts, statsOf, totals, viewsGained,
+  isOld, COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, planOf, profileUrl, score, shown, shownHandle, shortNumber, signed, sortAccounts, statsOf, totals, viewsGained,
   type Account, type Board, type Day, type Exchange, type Plan, type Post, type Target, type TrackerEvent,
 } from './tracker-core.ts';
 
@@ -17,7 +18,6 @@ import {
 export const MODEL = 'gemini-4-hydrogen';
 const BOARDS = 50;
 const READS_PER_DAY = 2500;              // over everyone: what the whole product may spend on reading
-const STALE_MS = 12 * 3_600_000;         // opening a board
 const FORCED_MS = 10 * 60_000;           // pressing Refresh
 const DAY_MS = 86_400_000;
 const FEW = 6;                           // up to this many accounts the chat sees every post at once
@@ -73,12 +73,11 @@ export function trackerApi(db: any, userId: string, run: Run) {
     let list = await boards();
     if (!list.length) { await newBoard('My accounts'); list = await boards(); }
     const ids = [...new Set(list.flatMap(b => b.accounts))];
-    const [accounts, events, chat, p, key] = await Promise.all([
+    const [accounts, events, chat, p, apps] = await Promise.all([
       ids.length ? db.from('tracker_accounts').select(ACCOUNT).in('id', ids).then(must).then(withDays) : [],
-      eventsFor(ids), history(40), plan(),
-      db.from('tracker_keys').select('created_at').eq('user_id', userId).maybeSingle().then(must),
+      eventsFor(ids), history(40), plan(), connected(),
     ]);
-    return { boards: list, accounts: accounts as Account[], events, chat, plan: p, connectedAt: (key as any)?.created_at ?? null };
+    return { boards: list, accounts: accounts as Account[], events, chat, plan: p, apps };
   }
 
   const eventsFor = async (ids: string[]): Promise<TrackerEvent[]> =>
@@ -173,9 +172,9 @@ export function trackerApi(db: any, userId: string, run: Run) {
   // and answers with the row either way.
   async function read(id: unknown, force = false): Promise<Account> {
     const row = await owned(id);
-    const age = row.synced_at ? Date.now() - Date.parse(row.synced_at) : Infinity;
+    const age = row.synced_at ? Date.now() - Date.parse(row.synced_at) : Infinity, old = isOld(row);
     // Past the day's share the numbers that are there are shown as they are.
-    if (age >= (force ? FORCED_MS : STALE_MS)) {
+    if (old || (force && age >= FORCED_MS)) {
       if (await spend(`reads:${userId}`, PLANS[(await plan()).name].reads)) await sync(row);
       else if (!row.synced_at) throw new Refusal('That is enough reading for today. Try again tomorrow.', 429);
     }
@@ -339,20 +338,26 @@ export function trackerApi(db: any, userId: string, run: Run) {
     return watchVideo(source, WATCH, { maxTokens: 700, models: [MODEL, 'gemini-3.8-flash'] });
   }
 
-  // ── The link for Claude and Codex ────────────────────────────────────────────────────
-  // Shown once. Only its hash is kept, so the table gives nobody access.
-  async function newKey(): Promise<string> {
-    const key = `chk_${[...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('')}`;
-    must(await db.from('tracker_keys').upsert({ user_id: userId, hash: await hash(key), created_at: new Date().toISOString() }, { onConflict: 'user_id' }));
-    return key;
+  // ── Apps let in over MCP ────────────────────────────────────────────────────
+  // The person said yes on /connect: a code the app trades for its token within
+  // ten minutes (mcp/auth.ts). Only hashes are kept.
+  async function letIn(client: string, redirect: string, challenge: string): Promise<string> {
+    const app = appOf(client, redirect);
+    if (!app || !/^[\w-]{43}$/.test(challenge)) throw new Refusal('This app cannot be connected.');
+    const code = secret('chc');
+    must(await db.from('tracker_tokens').insert({ hash: await hash(code), user_id: userId, app, client: await hash(client), redirect, challenge }));
+    return code;
   }
-  async function deleteKey() {
-    must(await db.from('tracker_keys').delete().eq('user_id', userId));
+  async function connected(): Promise<string[]> {
+    const rows = must(await db.from('tracker_tokens').select('app, challenge').eq('user_id', userId).order('created_at')) as any[];
+    return [...new Set(rows.filter(r => !r.challenge).map(r => r.app as string))];
   }
+  const disconnect = async () => { must(await db.from('tracker_tokens').delete().eq('user_id', userId)); };
 
-  return { open, boards, board, accountsOf, newBoard, saveBoard, deleteBoard, add, remove, read, posts, plan, chat, clearChat, watchPost, newKey, deleteKey };
+  return { open, boards, board, accountsOf, newBoard, saveBoard, deleteBoard, add, remove, read, posts, plan, chat, clearChat, watchPost, letIn, disconnect };
 }
 
+export const secret = (kind: string) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('')}`;
 export const hash = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 

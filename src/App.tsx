@@ -8,6 +8,7 @@ import { postBySlug } from './lib/blog';
 import { RefreshOutlineIcon as Loader2 } from '@solar-icons/react';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { supabase } from './lib/supabase';
+import { ConnectPage, waitingConnect } from './components/ConnectPage';
 
 const PanelPage = lazy(() => import('./components/PanelPage').then(m => ({ default: m.PanelPage })));
 
@@ -177,6 +178,11 @@ function AppContent() {
   // The published Chrome extension's side panel. It is the old product and only
   // lives on here so that the extension does not break for whoever has it.
   if (path === '/panel') return <Suspense fallback={null}><PanelPage /></Suspense>;
+  // Signed in on the way to letting Claude or Codex in: back to that page.
+  if (user && path !== '/connect' && !window.location.search.includes('type=recovery')) {
+    const to = waitingConnect();
+    if (to) { window.location.replace(to); return null; }
+  }
   if (path === '/auth/callback' && !loading) return <AuthCallbackHandler />;
 
   if (loading) {
@@ -186,6 +192,7 @@ function AppContent() {
       </div>
     );
   }
+  if (path === '/connect') return <ConnectPage />;
   return user ? <TrackerApp key={user.id} /> : <LandingPage />;
 }
 

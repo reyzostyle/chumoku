@@ -3,8 +3,7 @@ import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, User
 import { SAMPLE } from '../lib/sample';
 import type { Board, Network } from '../lib/tracker';
 import { BoardTable } from './BoardView';
-import { Check, Claude } from './BrandIcons';
-import { Delta } from './Delta';
+import { Claude } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { Seg } from './Page';
 import { Summary } from './Summary';
@@ -15,7 +14,6 @@ const TILES: [Network, string, string?][] = [
   ['tiktok', '#000'], ['youtube', '#FF0033'], ['instagram', INSTAGRAM], ['x', '#000'],
   ['twitch', '#9146FF'], ['snapchat', '#FFFC00', '#000'], ['facebook', '#0866FF'], ['reddit', '#FF4500'],
 ];
-const colour = (n: Network) => TILES.find(t => t[0] === n)![1];
 
 // The networks drifting on both sides of the headline, four and four.
 export function Floats() {
@@ -47,75 +45,6 @@ export function Window({ onOpen }: { onOpen: () => void }) {
         <Summary accounts={accounts} period={board.period} />
         <div className="tt-wrap"><BoardTable board={board} accounts={accounts} reading={NONE} failed={NONE} act={{ save: c => setBoard(b => ({ ...b, ...c })), open: onOpen }} /></div>
       </div>
-    </div>
-  );
-}
-
-function Tile({ network, size = 28 }: { network: Network; size?: number }) {
-  return <span className="tile" style={{ background: colour(network), width: size, height: size }}><NetworkIcon network={network} className="w-1/2 h-1/2" /></span>;
-}
-
-const POSTS = [
-  { pic: 'setup', title: 'My setup costs $0', n: 'tiktok', views: '412K', by: 2.4, text: '19x' },
-  { pic: 'lake', title: 'Filmed in 4 minutes', n: 'youtube', views: '33K', by: 2.4, text: '3.4x' },
-  { pic: 'car', title: 'Day 12 of posting daily', n: 'instagram', views: '2.1K', by: -0.66, text: '66%' },
-] as const;
-
-const FEATURES = [
-  {
-    title: 'Add a name. Done.', text: 'No passwords, nothing to connect. It reads what is public.',
-    view: (
-      <div className="w-full max-w-[300px] space-y-2">
-        {(['tiktok', 'youtube', 'instagram'] as const).map((n, i) => (
-          <p key={n} className="bit" style={{ animationDelay: `${i * 0.15}s` }}><Tile network={n} /><span className="flex-1">@yourname</span><Check className="w-4 h-4" style={{ color: 'var(--process)' }} /></p>
-        ))}
-      </div>
-    ),
-  },
-  {
-    title: 'See which one took off.', text: 'Every post next to what you usually get.',
-    view: (
-      <div className="w-full max-w-[340px] space-y-2">
-        {POSTS.map(p => (
-          <p key={p.pic} className="bit">
-            <img src={`/shorts/${p.pic}.jpg`} alt="" loading="lazy" className="w-8 h-11 rounded-[8px] object-cover" />
-            <span className="flex-1 min-w-0"><span className="block truncate">{p.title}</span><small>{p.views} views</small></span>
-            <Delta by={p.by} text={p.text} />
-          </p>
-        ))}
-      </div>
-    ),
-  },
-  {
-    title: 'Ask what to post next.', text: 'It knows your numbers and can watch your videos.',
-    view: (
-      <div className="w-full max-w-[340px]">
-        <p className="said !mb-3 !text-[13px] !py-2 !px-3.5">What should I post next?</p>
-        <p className="flex items-start gap-2.5 text-[13px] leading-[20px]"><img src="/chumoku-mark.png" alt="" className="w-4 h-auto mt-[3px] flex-shrink-0" /><span>Another setup video. The last one did <b>19x your usual</b>, and you have not made a second one.</span></p>
-      </div>
-    ),
-  },
-  {
-    title: 'Leave with a script.', text: 'Built on what already worked for you.',
-    view: (
-      <div className="w-full max-w-[340px] bit !block !p-4 space-y-2.5">
-        {[['Hook', 'This whole setup cost me nothing.'], ['Show', 'Three free tools, four seconds each.'], ['End', 'Back to the first shot, so it loops.']].map(([a, b]) => (
-          <span key={a} className="flex gap-3 text-[13px] leading-[19px]"><span className="w-10 flex-shrink-0" style={{ color: 'var(--text-faint)' }}>{a}</span><span>{b}</span></span>
-        ))}
-      </div>
-    ),
-  },
-];
-export function Features() {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {FEATURES.map(f => (
-        <div key={f.title} className="feat rise">
-          <div className="feat-view" aria-hidden="true">{f.view}</div>
-          <h3 className="text-[19px] font-medium tracking-tight">{f.title}</h3>
-          <p className="text-[15px] leading-[22px] mt-1.5 text-balance" style={{ color: 'var(--text-muted)' }}>{f.text}</p>
-        </div>
-      ))}
     </div>
   );
 }

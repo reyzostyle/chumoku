@@ -136,9 +136,8 @@ export function PrivacyPolicy() {
 
           <Section title="Claude and other MCP clients">
             <p>
-              If you create a personal link in Settings, whoever holds it can read your tables and
-              change which accounts are in them. We store only a one-way hash of it. You can turn it off or replace it at any
-              time. What an MCP client does with the answers is covered by that client's own policy.
+              An app you connect over MCP can read your tables and change which accounts are in them. We
+              store its name and a one-way hash of its key. You can disconnect it in Settings at any time. What an MCP client does with the answers is covered by that client's own policy.
             </p>
           </Section>
 
