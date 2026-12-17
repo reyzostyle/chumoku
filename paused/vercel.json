@@ -1,0 +1,11 @@
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": ".",
+  "routes": [
+    { "src": "/", "dest": "/index.html", "status": 503, "headers": { "Cache-Control": "no-store" } },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html", "status": 503, "headers": { "Cache-Control": "no-store" } }
+  ]
+}
