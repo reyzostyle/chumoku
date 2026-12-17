@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import Stripe from 'npm:stripe@14.21.0';
 import { subscribed } from '../_shared/emails.ts';
 import { sendEmail } from '../_shared/send-email.ts';
+import { PRODUCTS } from '../_shared/stripe-products.ts';
 
 const CORS = corsHeaders({ methods: 'GET, POST, PUT, DELETE, OPTIONS' });
 
@@ -16,9 +17,9 @@ const PRICE_TO_PLAN: Record<string, string> = {
 // Plus even for someone who bought Pro.
 // deno-lint-ignore no-explicit-any
 function planOf(price: any): string {
-  // The tracker's prices say it themselves (billing/handle.ts).
-  if (price?.metadata?.plan) return price.metadata.plan;
   const product = typeof price?.product === 'string' ? price.product : price?.product?.id;
+  if (product === PRODUCTS.unlimited) return 'agency';
+  if (product === PRODUCTS.pro) return 'pro';
   const pro = ['STRIPE_AGENCY_MONTHLY_PRODUCT_ID', 'STRIPE_AGENCY_YEARLY_PRODUCT_ID', 'STRIPE_AGENCY_PRODUCT_ID'].map(k => Deno.env.get(k));
   if (product && pro.includes(product)) return 'agency';
   return PRICE_TO_PLAN[price?.id ?? ''] || 'pro';

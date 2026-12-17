@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
-import { NETWORKS, PLANS, isOld, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
+import { NETWORKS, PLANS, isOld, isShallow, tracker, type Account, type Board, type Exchange, type Period, type Post, type Target, type TrackerState } from '../lib/tracker';
+import { BETA_KEY } from '../lib/brand';
 import { AccountSheet } from './AccountSheet';
 import { BoardView, type BoardActions } from './BoardView';
 import { ChatView } from './ChatView';
@@ -38,6 +39,15 @@ export function TrackerApp() {
 
   const load = useCallback(async () => {
     setError('');
+    try {
+      const code = new URLSearchParams(window.location.search).get('beta') ?? localStorage.getItem(BETA_KEY);
+      if (code) {
+        const { joined } = await tracker<{ joined: boolean }>('beta', { code });
+        localStorage.removeItem(BETA_KEY);
+        window.history.replaceState(null, '', `/${window.location.hash}`);
+        setToast(joined ? 'Pro is yours, for free' : 'That beta link has no places left');
+      }
+    } catch { /* tried again next time */ }
     try { setData(await tracker<TrackerState>('open', {}, 'Could not open your tables.')); } catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -46,7 +56,7 @@ export function TrackerApp() {
   const paid = useRef(new URLSearchParams(window.location.search).has('checkout') ? 6 : 0);
   useEffect(() => {
     if (!data || !paid.current) return;
-    if (data.plan.name !== 'free') { paid.current = 0; window.history.replaceState(null, '', `/${window.location.hash}`); setToast(`You have ${PLANS[data.plan.name].label}`); return; }
+    if (data.plan.name !== 'free' && !data.plan.beta) { paid.current = 0; window.history.replaceState(null, '', `/${window.location.hash}`); setToast(`You have ${PLANS[data.plan.name].label}`); return; }
     const t = setTimeout(() => { paid.current--; load(); }, 2000);
     return () => clearTimeout(t);
   }, [data, load]);
@@ -63,23 +73,23 @@ export function TrackerApp() {
   })), [patch]);
 
   // ── Reading: a few at a time, each row filling in as it arrives ────────────
-  const queue = useRef<{ id: string; force: boolean }[]>([]);
+  const queue = useRef<{ id: string; force: boolean; period?: Period }[]>([]);
   const running = useRef(0);
   const pump = useCallback(() => {
     while (running.current < AT_ONCE && queue.current.length) {
-      const { id, force } = queue.current.shift()!;
+      const { id, force, period } = queue.current.shift()!;
       running.current++;
-      tracker<Account>('read', { account: id, force })
+      tracker<Account>('read', { account: id, force, period })
         .then(a => put([a]))
         .catch(() => setFailed(s => new Set(s).add(id)))
         .finally(() => { running.current--; setReading(s => without(s, id)); pump(); });
     }
   }, [put]);
-  const read = useCallback((ids: string[], force = false) => {
+  const read = useCallback((ids: string[], force = false, period?: Period) => {
     if (!ids.length) return;
     setReading(s => new Set([...s, ...ids]));
     setFailed(s => new Set([...s].filter(x => !ids.includes(x))));
-    queue.current.push(...ids.map(id => ({ id, force })));
+    queue.current.push(...ids.map(id => ({ id, force, period })));
     pump();
   }, [pump]);
 
@@ -96,6 +106,16 @@ export function TrackerApp() {
     visited.current = board.id;
     read(onBoard.filter(a => a.problem !== 'not_found' && isOld(a)).map(a => a.id));
   }, [board, onBoard, read]);
+
+  // A long period reaches past the posts that were read: older ones are asked
+  // for, once an account.
+  const dug = useRef(new Set<string>());
+  useEffect(() => {
+    if (!board) return;
+    const ids = onBoard.filter(a => isShallow(a, board.period) && !reading.has(a.id) && !dug.current.has(a.id)).map(a => a.id);
+    ids.forEach(id => dug.current.add(id));
+    read(ids, false, board.period);
+  }, [board, onBoard, reading, read]);
 
   // ── Changing things: shown at once, taken back if the server says no ───────
   const attempt = async (work: Promise<unknown>) => { try { await work; } catch (e) { setToast((e as Error).message); load(); } };
@@ -154,7 +174,7 @@ export function TrackerApp() {
     <div className="app">
       <Rail at={at} here={here} plan={data.plan.name} />
 
-      <main ref={main} className="app-main">
+      <main ref={main} className="app-main" data-aura={place.at === 'upgrade' || (place.at === 'chat' && !data.chat.length && !asking) || undefined}>
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
           : place.at === 'settings' ? <SettingsView data={data} onDisconnect={async () => { await tracker('mcp.off'); patch(d => ({ ...d, apps: [] })); }} />
           : place.at === 'upgrade' ? <UpgradeView plan={data.plan} />

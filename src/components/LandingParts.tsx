@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
+import { ArrowUpOutlineIcon as Send, ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
 import { SAMPLE } from '../lib/sample';
-import type { Board, Network } from '../lib/tracker';
+import { cell, change, changeText, shown, type Board, type Network } from '../lib/tracker';
 import { BoardTable } from './BoardView';
 import { Claude } from './BrandIcons';
+import { Delta } from './Delta';
 import { NetworkIcon } from './NetworkIcon';
-import { Seg } from './Page';
+import { PeriodPicker } from './PeriodPicker';
 import { Summary } from './Summary';
 
 const NONE = new Set<string>();
@@ -40,7 +41,7 @@ export function Window({ onOpen }: { onOpen: () => void }) {
       <div className="shot-main">
         <div className="flex items-center justify-between gap-3 mb-5">
           <p className="text-[20px] sm:text-[24px] font-medium tracking-tight">{board.name}</p>
-          <Seg<'7' | '30'> options={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }]} value={board.period === 7 ? '7' : '30'} onChange={v => setBoard(b => ({ ...b, period: v === '7' ? 7 : 30 }))} />
+          <PeriodPicker value={board.period} onChange={period => setBoard(b => ({ ...b, period }))} />
         </div>
         <Summary accounts={accounts} period={board.period} />
         <div className="tt-wrap"><BoardTable board={board} accounts={accounts} reading={NONE} failed={NONE} act={{ save: c => setBoard(b => ({ ...b, ...c })), open: onOpen }} /></div>
@@ -67,12 +68,18 @@ export function Who() {
   );
 }
 
+// A month of the example accounts, asked about in Claude.
+const RANKED = SAMPLE.map(a => ({ network: a.network, name: a.name, views: cell(a, 'views', 30), by: change([a], 'views', 30) })).sort((x, y) => (y.by ?? 0) - (x.by ?? 0));
 export function McpDemo() {
   return (
     <div className="mcp-chat">
-      <p className="flex items-center gap-2 text-[13px] font-medium mb-6" style={{ color: 'var(--text-muted)' }}><Claude className="w-4 h-4" />Claude</p>
-      <p className="said">Where should I post more?</p>
-      <p className="text-[16px] leading-[25px] text-balance"><b className="font-medium">YouTube.</b> <span style={{ color: 'var(--text-muted)' }}>Your views there doubled this month, from only 18 posts.</span></p>
+      <p className="mcp-top"><Claude className="w-4 h-4" />Claude</p>
+      <div className="mcp-talk">
+        <p className="said">Where should I post more?</p>
+        <p><b>YouTube.</b> Your views there doubled this month, from only 18 posts.</p>
+        <ul>{RANKED.map(r => <li key={r.network}><NetworkIcon network={r.network} className="w-4 h-4" /><span>{r.name}</span>{shown(r.views)}<Delta by={r.by} text={changeText(r.by)} /></li>)}</ul>
+      </div>
+      <p className="mcp-reply" aria-hidden="true">Reply to Claude<i><Send className="w-4 h-4" /></i></p>
     </div>
   );
 }

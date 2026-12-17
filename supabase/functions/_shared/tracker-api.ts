@@ -5,7 +5,7 @@ import { appOf } from './mcp-auth.ts';
 import { handOver } from './social.ts';
 import { readAccount, tiktokFile, type Run } from './tracker.ts';
 import {
-  isOld, COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, planOf, profileUrl, score, shown, shownHandle, shortNumber, signed, sortAccounts, statsOf, totals, viewsGained,
+  isOld, isShallow, periodOf, COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, planOf, profileUrl, score, shown, shownHandle, shortNumber, signed, sortAccounts, statsOf, totals, viewsGained,
   type Account, type Board, type Day, type Exchange, type Plan, type Post, type Target, type TrackerEvent,
 } from './tracker-core.ts';
 
@@ -37,6 +37,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 // Selling is off until this is set: until then everyone has Pro.
 const selling = () => Deno.env.get('BILLING') === 'on';
 
+const KEEP = 60;                         // posts shown, searched and given to the chat
+const pack = (p: Post) => [p.id, p.at, p.views, p.likes, p.comments];
+const unpack = ([id, at, views, likes, comments]: any): Post => ({ id, at, views, likes, comments, title: '', url: '', thumb: null, video: false });
+
 const ACCOUNT = 'id, network, handle, name, avatar, followers, problem, stats, synced_at';
 
 // The database answers with a thousand rows at most, and a month of days for
@@ -54,8 +58,9 @@ export function trackerApi(db: any, userId: string, run: Run) {
     const since = new Date(Date.now() - 31 * DAY_MS).toISOString().slice(0, 10);
     const days = await inParts<any>(rows.map(r => r.id), some => db.from('tracker_days').select('account_id, day, followers, views')
       .in('account_id', some).gte('day', since).order('day'));
+    const starts = (await inParts<any>(rows.map(r => r.id), some => db.rpc('tracker_starts', { p_ids: some }))).filter(d => d.day < since);
     const by = new Map<string, Day[]>();
-    for (const d of days) by.set(d.account_id, [...(by.get(d.account_id) ?? []), [d.day, d.followers, d.views]]);
+    for (const d of [...starts, ...days].sort((x, y) => (x.day < y.day ? -1 : 1))) by.set(d.account_id, [...(by.get(d.account_id) ?? []), [d.day, d.followers, d.views]]);
     return rows.map(r => ({ ...r, days: by.get(r.id) ?? [] }));
   }
 
@@ -65,7 +70,7 @@ export function trackerApi(db: any, userId: string, run: Run) {
       .in('board_id', rows.map(b => b.id)).order('position')) as any[] : [];
     return rows.map(b => ({
       id: b.id, name: b.name, columns: cleanColumns(b.columns), sort: COLUMN_IDS.includes(b.sort) ? b.sort : null,
-      period: b.period === 7 ? 7 : 30, accounts: on.filter(o => o.board_id === b.id).map(o => o.account_id),
+      period: periodOf(b.period), accounts: on.filter(o => o.board_id === b.id).map(o => o.account_id),
     }));
   }
 
@@ -86,13 +91,18 @@ export function trackerApi(db: any, userId: string, run: Run) {
 
   async function plan(): Promise<Plan> {
     const on = selling();
-    const [row, used] = await Promise.all([
+    const [row, beta, used] = await Promise.all([
       on ? db.from('user_tokens').select('plan').eq('user_id', userId).maybeSingle().then(must) : null,
+      on ? db.from('tracker_beta').select('user_id').eq('user_id', userId).maybeSingle().then(must) : null,
       db.from('tracker_usage').select('key, count').eq('day', month()).in('key', [`messages:${userId}`, `videos:${userId}`]).then(must),
     ]);
     const of = (what: string) => (used as any[]).find(u => u.key === `${what}:${userId}`)?.count ?? 0;
-    return { name: on ? planOf((row as any)?.plan) : 'pro', billing: on, messages: of('messages'), videos: of('videos') };
+    const bought = planOf((row as any)?.plan), free = on && bought === 'free' && !!beta;
+    return { name: !on || free ? 'pro' : bought, billing: on, ...(free ? { beta: true } : {}), messages: of('messages'), videos: of('videos') };
   }
+
+  const joinBeta = async (code: unknown): Promise<boolean> =>
+    must(await db.rpc('tracker_join_beta', { p_user: userId, p_code: String(code ?? '').slice(0, 60) }));
 
   async function board(id: unknown): Promise<Board> {
     const found = (await boards()).find(b => b.id === id);
@@ -124,7 +134,7 @@ export function trackerApi(db: any, userId: string, run: Run) {
     if (change.name !== undefined) patch.name = name(change.name, b.name);
     if (change.columns !== undefined) patch.columns = cleanColumns(change.columns);
     if (change.sort !== undefined) patch.sort = COLUMN_IDS.includes(change.sort as any) ? change.sort : null;
-    if (change.period !== undefined) patch.period = change.period === 7 ? 7 : 30;
+    if (change.period !== undefined) patch.period = periodOf(change.period);
     if (Object.keys(patch).length) must(await db.from('tracker_boards').update(patch).eq('id', b.id));
     if (Array.isArray(change.accounts)) {
       // Only a new order of what is already there: adding has its own door.
@@ -170,21 +180,21 @@ export function trackerApi(db: any, userId: string, run: Run) {
 
   // Reads the account if its numbers are old enough to be worth paying for,
   // and answers with the row either way.
-  async function read(id: unknown, force = false): Promise<Account> {
-    const row = await owned(id);
+  async function read(id: unknown, force = false, over: unknown = 30): Promise<Account> {
+    const row = await owned(id), deep = isShallow(row, periodOf(over));
     const age = row.synced_at ? Date.now() - Date.parse(row.synced_at) : Infinity, old = isOld(row);
     // Past the day's share the numbers that are there are shown as they are.
-    if (old || (force && age >= FORCED_MS)) {
-      if (await spend(`reads:${userId}`, PLANS[(await plan()).name].reads)) await sync(row);
+    if (old || deep || (force && age >= FORCED_MS)) {
+      if (await spend(`reads:${userId}`, PLANS[(await plan()).name].reads)) await sync(row, deep);
       else if (!row.synced_at) throw new Refusal('That is enough reading for today. Try again tomorrow.', 429);
     }
     const { posts: _, ...account } = must(await db.from('tracker_accounts').select(`${ACCOUNT}, posts`).eq('id', row.id).single()) as any;
     return (await withDays([account]))[0];
   }
 
-  async function sync(row: any): Promise<Map<string, string>> {
+  async function sync(row: any, deep = false): Promise<Map<string, string>> {
     if (!await spend('reads', READS_PER_DAY)) throw new Refusal('Too many people are looking right now. Try again tomorrow.', 429);
-    const { profile, posts, covers, files } = await readAccount(run, row.network, row.handle);
+    const { profile, posts, covers: reached, files } = await readAccount(run, row.network, row.handle, deep);
     const at = new Date().toISOString();
     // A gap in the answer is not news: an account that was there keeps its numbers.
     if (profile.problem === 'not_found' && row.synced_at && row.problem !== 'not_found') {
@@ -192,11 +202,20 @@ export function trackerApi(db: any, userId: string, run: Run) {
       return files;
     }
     const before: Post[] = row.posts ?? [];
-    const kept = posts?.length ? posts : before;
-    const stats = profile.problem || !posts ? null : statsOf(kept, covers);
+    // A page only reaches so far back. What earlier ones found past it is kept,
+    // so the history grows by itself, and it counts as whole while they meet.
+    const saved = [...before, ...((must(await db.from('tracker_accounts').select('older').eq('id', row.id).single()) as any).older ?? []).map(unpack)] as Post[];
+    const seen = new Set(posts?.map(p => p.id));
+    const past = posts?.length ? saved.filter(p => !seen.has(p.id) && reached && p.at < reached) : saved;
+    const all = [...(posts ?? []), ...past].sort((x, y) => (x.at < y.at ? 1 : -1));
+    const known = row.stats?.covers as string | null | undefined;
+    const meet = reached != null && known !== undefined && saved.some(p => p.at >= reached);
+    const covers = meet && (known == null || known < reached) ? known! : reached;
+    const kept = all.slice(0, KEEP);
+    const stats = profile.problem || !posts ? null : { ...statsOf(all, covers), ...(deep || row.stats?.deep ? { deep: true } : {}) };
     must(await db.from('tracker_accounts').update({
       name: profile.name ?? row.name, avatar: profile.avatar ?? row.avatar, followers: profile.followers ?? row.followers,
-      problem: profile.problem, posts: kept, stats, synced_at: at,
+      problem: profile.problem, posts: kept, older: all.slice(KEEP, 900).map(pack), stats, synced_at: at,
     }).eq('id', row.id));
     if (!profile.problem) {
       const day = at.slice(0, 10);
@@ -354,7 +373,7 @@ export function trackerApi(db: any, userId: string, run: Run) {
   }
   const disconnect = async () => { must(await db.from('tracker_tokens').delete().eq('user_id', userId)); };
 
-  return { open, boards, board, accountsOf, newBoard, saveBoard, deleteBoard, add, remove, read, posts, plan, chat, clearChat, watchPost, letIn, disconnect };
+  return { joinBeta, open, boards, board, accountsOf, newBoard, saveBoard, deleteBoard, add, remove, read, posts, plan, chat, clearChat, watchPost, letIn, disconnect };
 }
 
 export const secret = (kind: string) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('')}`;

@@ -99,12 +99,18 @@ export interface Post {
   comments: number | null;
 }
 
-export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; top?: Post | null; partial: boolean; vs?: Versus | null }
+export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; partial: boolean; vs?: Versus | null }
 // [this time, the time before], or null when the posts do not reach that far.
 export type Versus = Record<'views' | 'likes' | 'comments' | 'posts', [number | null, number | null]>;
+export const PERIODS = [7, 30, 90, 180, 365] as const;
+export type Period = typeof PERIODS[number];
+export const periodOf = (x: unknown): Period => PERIODS.find(p => p === Number(x)) ?? 30;
 // daily: day -> views and number of the posts that went up that day
-export interface Stats { 7: Window; 30: Window; usual: number | null; last: string | null; daily?: Record<string, [number, number]> }
-export type Period = 7 | 30;
+// covers: how far back every post is known, null for all the way
+// deep: older pages were asked for once already
+export type Stats = { 7: Window; 30: Window } & { [P in 90 | 180 | 365]?: Window } & {
+  usual: number | null; last: string | null; daily?: Record<string, [number, number]>; covers?: string | null; deep?: boolean;
+};
 
 // day, followers, views gained that day
 export type Day = [string, number | null, number];
@@ -144,12 +150,17 @@ export const PLANS = {
 export type PlanName = keyof typeof PLANS;
 // How user_tokens.plan, older than this product, spells them.
 export const planOf = (stored: string | null | undefined): PlanName => (!stored || stored === 'free' ? 'free' : stored === 'agency' ? 'unlimited' : 'pro');
-export interface Plan { name: PlanName; billing: boolean; messages: number; videos: number }
+// beta: Pro without paying, over a link Ivan sent
+export interface Plan { name: PlanName; billing: boolean; beta?: boolean; messages: number; videos: number }
 
 // Whether opening a table reads an account again: after twelve hours, or when
 // what is saved is from before numbers were compared with the period before.
 export const isOld = (a: Pick<Account, 'synced_at' | 'stats'>, now = Date.now()) =>
-  !a.synced_at || now - Date.parse(a.synced_at) >= 12 * 3_600_000 || (!!a.stats && a.stats[30].vs === undefined);
+  !a.synced_at || now - Date.parse(a.synced_at) >= 12 * 3_600_000 || (!!a.stats && (a.stats[30].vs === undefined || a.stats.covers === undefined));
+// A long period reaching past the posts that were read, where asking for older
+// ones has not been tried: worth one deeper read.
+export const isShallow = (a: Pick<Account, 'stats'>, period: Period, now = Date.now()) =>
+  period > 30 && !!a.stats?.covers && !a.stats.deep && Date.parse(a.stats.covers) > now - period * DAY;
 
 // ── Arithmetic ───────────────────────────────────────────────────────────────
 const DAY = 86_400_000;
@@ -165,7 +176,7 @@ const sum = (list: (number | null)[]): number | null => {
 };
 
 export const score = (p: Post) => p.views ?? p.likes ?? 0;
-const best = (list: Post[]): Post | null => list.reduce<Post | null>((m, p) => (score(p) > (m ? score(m) : 0) ? p : m), null);
+export const best = (list: Post[]): Post | null => list.reduce<Post | null>((m, p) => (score(p) > (m ? score(m) : 0) ? p : m), null);
 
 // `covers` is how far back the posts that were read go, when the platform had
 // more to give. A window reaching past it is a floor, and is shown with a plus.
@@ -179,7 +190,7 @@ export function statsOf(posts: Post[], covers: string | null, now = Date.now()):
     // compared from three days ago back. How many there are needs no waiting.
     const late = now - YOUNG, a = add(between(late - days * DAY, late)), b = add(between(late - 2 * days * DAY, late - days * DAY));
     return {
-      ...all, top: best(inside), partial: !reaches(start),
+      ...all, partial: !reaches(start),
       vs: reaches(late - 2 * days * DAY)
         ? { views: [a.views, b.views], likes: [a.likes, b.likes], comments: [a.comments, b.comments], posts: [all.posts, between(start - days * DAY, start).length] }
         : null,
@@ -191,11 +202,11 @@ export function statsOf(posts: Post[], covers: string | null, now = Date.now()):
   const done = sorted.filter(p => p.views != null && now - Date.parse(p.at) >= YOUNG).slice(0, 10).map(p => p.views!);
   const daily: Record<string, [number, number]> = {};
   for (const p of posts) {
-    if (p.views == null || Date.parse(p.at) < now - 31 * DAY) continue;
+    if (p.views == null || Date.parse(p.at) < now - 366 * DAY) continue;
     const d = p.at.slice(0, 10), [views, n] = daily[d] ?? [0, 0];
     daily[d] = [views + p.views, n + 1];
   }
-  return { 7: window(7), 30: window(30), usual: done.length >= 3 ? median(done) : null, last: sorted[0]?.at ?? null, daily };
+  return { 7: window(7), 30: window(30), 90: window(90), 180: window(180), 365: window(365), covers, usual: done.length >= 3 ? median(done) : null, last: sorted[0]?.at ?? null, daily };
 }
 
 // Views won since the last look: the growth of every post seen both times, and
@@ -248,21 +259,20 @@ export function cell(a: Account, column: Column, period: Period): { value: numbe
   if (!s) return { value: null };
   if (column === 'usual') return { value: s.usual };
   if (column === 'last') return { value: s.last ? Date.parse(s.last) : null };
-  return { value: s[period][column], partial: s[period].partial };
+  return { value: s[period]?.[column] ?? null, partial: s[period]?.partial };
 }
 
-// Several accounts as one: the numbers on top of a table and on a shared picture.
+// Several accounts as one: the numbers on top of a table.
 export function totals(list: Account[], period: Period) {
   const add = (column: Column) => {
     const known = list.map(a => cell(a, column, period)).filter(x => x.value != null);
     return { value: known.length ? known.reduce((n, x) => n + x.value!, 0) : null, partial: known.some(x => x.partial) };
   };
   const gains = list.map(a => gain(a, period)).filter(g => g != null);
-  const tops = list.map(a => ({ account: a, post: a.stats?.[period].top })).filter((x): x is { account: Account; post: Post } => !!x.post);
   return {
     followers: add('followers'), views: add('views'), likes: add('likes'), posts: add('posts'),
     gained: gains.length ? gains.reduce((n, g) => n + g!.value, 0) : null,
-    top: tops.sort((x, y) => score(y.post) - score(x.post))[0] ?? null,
+    since: gains.map(g => g!.since).sort()[0] ?? null,
   };
 }
 // How much a number moved against the same length of time before: 0.25 is a
@@ -275,16 +285,27 @@ export function change(list: Account[], column: keyof Versus, period: Period): n
     if (n == null || b == null) continue;
     now += n; was += b;
   }
-  const by = was ? now / was - 1 : 0;
+  // Nothing finished collecting yet is not a fall to nothing.
+  const by = was && now ? now / was - 1 : 0;
   return Math.abs(by) < 0.005 ? null : by;
 }
 export const changeText = (by: number | null) => (by == null ? '' : by >= 9 ? `${Math.round(by + 1)}x` : `${Math.round(Math.abs(by) * 100)}%`);
-// Every day of the period in order, all accounts together. Null when there is
-// nothing to draw.
-export function dailyViews(list: Account[], period: Period, now = Date.now()) {
-  const days = Array.from({ length: period }, (_, i) => ({ day: new Date(now - (period - 1 - i) * DAY).toISOString().slice(0, 10), views: 0, posts: 0 }));
-  for (const d of days) for (const a of list) { const x = a.stats?.daily?.[d.day]; if (x) { d.views += x[0]; d.posts += x[1]; } }
-  return days.some(d => d.views) ? days : null;
+// The period in equal steps, all accounts together: days up to a month, then
+// weeks, then fortnights, the last one ending today. Null when there is nothing
+// to draw. `trim` leaves out the empty start, before the first known post.
+export interface Step { day: string; views: number; posts: number }
+export const stepOf = (period: Period) => (period <= 30 ? 1 : period === 365 ? 14 : 7);
+export function dailyViews(list: Account[], period: Period, now = Date.now(), trim = false): Step[] | null {
+  const step = stepOf(period), steps = Math.ceil(period / step);
+  const date = (back: number) => new Date(now - back * DAY).toISOString().slice(0, 10);
+  const out: Step[] = Array.from({ length: steps }, (_, i) => {
+    const s: Step = { day: date((steps - i) * step - 1), views: 0, posts: 0 };
+    for (let d = 0; d < step; d++) for (const a of list) { const x = a.stats?.daily?.[date((steps - i) * step - 1 - d)]; if (x) { s.views += x[0]; s.posts += x[1]; } }
+    return s;
+  });
+  const from = out.findIndex(s => s.posts);
+  if (!out.some(s => s.views)) return null;
+  return trim && period > 30 ? out.slice(Math.max(0, Math.min(from - 1, steps - 4))) : out;
 }
 // Under ten thousand every one of them counts, so the number is whole.
 export const count = (n: number) => (Math.abs(n) < 10_000 ? Math.round(n).toLocaleString('en-US') : shortNumber(n));

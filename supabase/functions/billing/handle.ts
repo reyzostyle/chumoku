@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { corsHeaders } from '../_shared/http.ts';
+import { PRODUCTS } from '../_shared/stripe-products.ts';
 import { PLANS, planOf } from '../_shared/tracker-core.ts';
 
 // Subscribing, moving between the two plans, and stopping. The prices come from
@@ -13,16 +14,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 type Paid = 'pro' | 'unlimited';
 const STORED = { pro: 'pro', unlimited: 'agency' };      // what user_tokens.plan calls them
 
-// Made in Stripe the first time it is needed. A new amount is a new key, so
-// people who already pay keep the price they agreed to.
+// The product's own price when it is the amount the page shows. Otherwise one is
+// added to the product, so what is shown is always what is charged, and people
+// who already pay keep the price they agreed to.
 async function priceFor(stripe: any, plan: Paid): Promise<string> {
-  const { label, price } = PLANS[plan];
-  const key = `tracker_${plan}_${price}`;
-  const { data } = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
-  return data[0]?.id ?? (await stripe.prices.create({
-    currency: 'usd', unit_amount: price * 100, recurring: { interval: 'month' }, lookup_key: key,
-    metadata: { plan: STORED[plan] }, product_data: { name: `Chumoku ${label}` },
-  }, { idempotencyKey: key })).id;
+  const cents = PLANS[plan].price * 100, product = PRODUCTS[plan];
+  const { data } = await stripe.prices.list({ product, active: true, type: 'recurring', limit: 100 });
+  const right = data.find((p: any) => p.currency === 'usd' && p.unit_amount === cents && p.recurring.interval === 'month' && p.recurring.interval_count === 1);
+  return right?.id ?? (await stripe.prices.create(
+    { currency: 'usd', unit_amount: cents, recurring: { interval: 'month' }, product }, { idempotencyKey: `${product}_${cents}` })).id;
 }
 
 export async function handle(req: Request, db: any, stripe: any): Promise<Response> {

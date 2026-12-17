@@ -54,7 +54,7 @@ function Row({ label, children, action, more, error }: { label: string; children
 const date = (at: string) => new Date(at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
 function Plan({ data }: { data: TrackerState }) {
-  const { plan } = data, paid = plan.name !== 'free' && plan.billing;
+  const { plan } = data, paid = plan.name !== 'free' && plan.billing && !plan.beta;
   const [sub, setSub] = useState<Sub>({});
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
@@ -78,7 +78,7 @@ function Plan({ data }: { data: TrackerState }) {
       </>}
       more={sure && <Confirm text={`${label} stays on until ${date(sub.until!)}.`} yes={`Cancel ${label}`} no="Keep it" onYes={() => change('cancel')} onNo={() => setSure(false)} />}
     >
-      <p>{label}{sub.until && <span style={MUTED}>, {sub.ending ? 'ends' : 'renews'} {date(sub.until)}</span>}</p>
+      <p>{label}{plan.beta && <span style={MUTED}>, free in the beta</span>}{sub.until && <span style={MUTED}>, {sub.ending ? 'ends' : 'renews'} {date(sub.until)}</span>}</p>
       <p className="set-note">{[of(used, accounts, 'accounts'), messages && of(plan.messages, messages, 'messages'), videos && `${Math.min(plan.videos, videos)} of ${videos} videos`].filter(Boolean).join(', ')}</p>
     </Row>
   );

@@ -25,11 +25,12 @@ export async function handle(req: Request, db: any, run: Run): Promise<Response>
       case 'board.delete': await api.deleteBoard(b.board); return json({});
       case 'add': return json(await api.add(b.board, Array.isArray(b.accounts) ? b.accounts : []));
       case 'remove': await api.remove(b.board, b.account); return json({});
-      case 'read': return json(await api.read(b.account, !!b.force));
+      case 'read': return json(await api.read(b.account, !!b.force, b.period));
       case 'posts': return json(await api.posts(b.account));
       case 'chat': return json(await api.chat(b.question));
       case 'chat.clear': await api.clearChat(); return json({});
       case 'mcp.allow': return json({ code: await api.letIn(String(b.client), String(b.redirect), String(b.challenge)) });
+      case 'beta': return json({ joined: await api.joinBeta(b.code) });
       case 'mcp.off': await api.disconnect(); return json({});
     }
     return json({ error: 'Unknown action' }, 400);

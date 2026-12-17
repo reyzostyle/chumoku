@@ -9,7 +9,7 @@ export const bill = <T,>(action: string, plan?: PlanName) => tracker<T>(action, 
 
 // Choosing a plan. Cancelling one lives in Settings.
 export function UpgradeView({ plan }: { plan: TrackerState['plan'] }) {
-  const paid = plan.name !== 'free' && plan.billing;
+  const paid = plan.name !== 'free' && plan.billing && !plan.beta;
   const [sub, setSub] = useState<Sub>({});
   const [busy, setBusy] = useState<PlanName | null>(null);
   const [sure, setSure] = useState<PlanName | null>(null);
@@ -28,7 +28,7 @@ export function UpgradeView({ plan }: { plan: TrackerState['plan'] }) {
   const off: PlanName[] = !plan.billing || (paid && !sub.until) ? (['pro', 'unlimited'] as const).filter(n => n !== plan.name) : [];
   const { label } = PLANS[plan.name];
   return (
-    <Page>
+    <Page className="upgrade">
       <PageHead title={plan.name === 'unlimited' ? 'Plans' : 'Upgrade'} />
       {sure && (
         <div className="mb-6"><Confirm

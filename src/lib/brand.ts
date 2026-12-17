@@ -16,6 +16,9 @@ export const SUPPORT_EMAIL = 'support@chumoku.co';
 export const SELLING = false || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('prices'));
 export const DISCORD_URL = 'https://discord.com/invite/N8S6C95Ry2';
 
+// The code of a beta link (chumoku.co/?beta=...), kept until the person is in.
+export const BETA_KEY = 'chumoku_beta';
+
 // Browser storage outlives a deploy, so a renamed key is a user who lost
 // whatever it held. Two of these matter beyond tidiness: chumoku_ref carries the
 // referral code that decides who gets paid for a signup, and chumoku_onboarding

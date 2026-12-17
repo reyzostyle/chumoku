@@ -11,7 +11,8 @@ import { Check } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { AddAccounts } from './AddAccounts';
 import { useReorder } from './Reorder';
-import { Button, Collapse, Page, Seg } from './Page';
+import { Button, Collapse, Page } from './Page';
+import { PeriodPicker } from './PeriodPicker';
 import { Delta } from './Delta';
 import { Spark, Summary, before } from './Summary';
 import { TableTitle } from './TableTitle';
@@ -42,7 +43,7 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
         <TableTitle key={board.id} boards={boards} board={board} onNew={act.create} onRename={name => act.save({ name })} onDelete={act.remove} />
         {accounts.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 mt-4">
-            <Seg<'7' | '30'> options={[{ id: '7', label: <>7<span className="sm:hidden">d</span><span className="hidden sm:inline"> days</span></> }, { id: '30', label: <>30<span className="sm:hidden">d</span><span className="hidden sm:inline"> days</span></> }]} value={board.period === 7 ? '7' : '30'} onChange={v => act.save({ period: v === '7' ? 7 : 30 })} />
+            <PeriodPicker value={board.period} onChange={period => act.save({ period })} />
             <Button variant="text" size="sm" onClick={act.refresh} disabled={busy} title="Refresh" aria-label="Refresh" className="ml-1.5">
               <Spin className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />{busy ? 'Reading' : oldest != null ? ago(oldest) : 'Refresh'}
             </Button>
@@ -187,7 +188,7 @@ function ColumnsMenu({ board, onSave }: { board: Board; onSave: BoardActions['sa
   const off = COLUMN_IDS.filter(c => !board.columns.includes(c));
   return (
     <div ref={box} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen(o => !o)} aria-expanded={open}><Tune className="w-3.5 h-3.5" />Columns</Button>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(o => !o)} aria-expanded={open}><Tune className="w-3.5 h-3.5" /><span className="max-sm:sr-only">Columns</span></Button>
       {open && (
         <div className="pop pop--right animate-scale-in">
           {(drag.order as Column[]).map(c => (

@@ -140,9 +140,12 @@ export async function tiktokFile(run: Run, url: string): Promise<string | null> 
   return null;
 }
 
-const KEEP = 60;
+// Asked once for an account someone looks at over months: a page costs about a
+// twentieth of a cent and holds ten to thirty posts.
+const PAGES = 12, BACK_MS = 400 * 86_400_000, PATIENCE_MS = 60_000;
 
-export async function readAccount(run: Run, network: Network, handle: string): Promise<Reading> {
+export async function readAccount(run: Run, network: Network, handle: string, deep = false): Promise<Reading> {
+  const began = Date.now();
   const { profile: ask, posts: lists } = callsFor(network, handle);
   const answer = await run(ask.provider ?? 'anyapi', ask.endpoint, ask.input);
   const raw = answer?.found === false ? null : answer?.data ?? (ask.provider ? answer : null);
@@ -155,7 +158,7 @@ export async function readAccount(run: Run, network: Network, handle: string): P
   const posts = new Map<string, Post>();
   let covers: string | null = null;
   const reach = (at: string) => { if (!covers || at > covers) covers = at; };
-  const take = (list: any[], more: boolean, keep?: Call['keep']) => {
+  const take = (list: any[], more: boolean, keep?: Call['keep'], last = true) => {
     const found = list.filter(r => !keep || keep(r)).map(r => ({ r, post: toPost(network, r) })).filter(x => x.post) as { r: any; post: Post }[];
     for (const { r, post } of found) {
       posts.set(post.id, post);
@@ -165,7 +168,7 @@ export async function readAccount(run: Run, network: Network, handle: string): P
     // The last one in the list, not the oldest: a pinned post is old and first.
     // Replies count here too, since the page reached that far back.
     const end = more ? timeOf(list[list.length - 1]) : NaN;
-    if (Number.isFinite(end)) reach(new Date(end).toISOString());
+    if (last && Number.isFinite(end)) reach(new Date(end).toISOString());
   };
   if (network === 'twitch') take(raw.allVideos ?? [], (raw.allVideos?.length ?? 0) >= 12);
 
@@ -175,14 +178,26 @@ export async function readAccount(run: Run, network: Network, handle: string): P
     const routes = l.routes ?? [undefined];
     for (let i = 0; ; i++) {
       try {
-        const page = await run('anyapi', l.endpoint, { ...l.input, ...(routes[i] ? { route: routes[i] } : {}) });
-        return take(page?.data?.[l.list!] ?? [], !!page?.data?.nextCursor || (page?.data?.[l.list!]?.length ?? 0) >= Number(l.input.limit ?? Infinity), l.keep);
+        const ask = (cursor?: string) => run('anyapi', l.endpoint, { ...l.input, ...(routes[i] ? { route: routes[i] } : {}), ...(cursor ? { cursor } : {}) });
+        let page = await ask();
+        const ids = new Set<string>();
+        for (let n = 1; ; n++) {
+          const list: any[] = page?.data?.[l.list!] ?? [], cursor = page?.data?.nextCursor;
+          const fresh = list.filter(x => !ids.has(String(x.id))).length;
+          for (const x of list) ids.add(String(x.id));
+          const end = list.length ? timeOf(list[list.length - 1]) : NaN;
+          const on = deep && cursor && fresh && n < PAGES && !(end < Date.now() - BACK_MS) && Date.now() - began < PATIENCE_MS;
+          // What was read stands when an older page does not come.
+          const next = on ? await ask(cursor).catch(() => null) : null;
+          const done = !next?.data?.[l.list!]?.length;
+          take(list, (!!cursor && !(next?.data && done)) || list.length >= Number(l.input.limit ?? Infinity), l.keep, done);
+          if (done) return;
+          page = next;
+        }
       } catch (e) { if (i >= routes.length - 1) throw e; }
     }
   }));
   if (lists.length && done.every(d => d.status === 'rejected')) throw (done[0] as PromiseRejectedResult).reason;
   const sorted = [...posts.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
-  const kept = sorted.slice(0, KEEP);
-  if (kept.length < sorted.length) reach(kept[KEEP - 1].at);
-  return { profile, posts: lists.length || network === 'twitch' ? kept : null, covers, files };
+  return { profile, posts: lists.length || network === 'twitch' ? sorted : null, covers, files };
 }

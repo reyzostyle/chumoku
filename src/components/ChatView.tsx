@@ -23,21 +23,23 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
   const send = (q: string) => { if (q.trim() && !asking) { onAsk(q.trim()); setText(''); } };
   const most = PLANS[plan.name].messages, left = Math.max(0, most - plan.messages);
 
+  const empty = most > 0 && !chat.length && !asking && !failed;
+
   return (
-    <Page className="chat">
+    <Page className={empty ? 'chat chat--empty' : 'chat'}>
       <header className="flex items-center gap-4 mb-8">
         <h1 className="t-title flex-1">Chat</h1>
         {chat.length > 0 && !asking && <Button variant="text" size="sm" onClick={() => (sure ? (setSure(false), onClear()) : setSure(true))}>{sure ? 'Clear it for good?' : 'Clear'}</Button>}
       </header>
-      <div className="flex-1">
+      <div className={empty ? 'flex-1 flex items-center' : 'flex-1'}>
         {chat.map(x => <div key={x.id} className="mb-10"><p className="said">{x.q}</p><Prose text={x.a} /></div>)}
         {failed && !asking && <div className="mb-10"><p className="said">{failed.q}</p><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>{failed.why}</p></div>}
         {asking && <div className="mb-10"><p className="said">{asking}</p><p className="flex items-center gap-3 text-[15px]"><img src="/mascot/chumoku-thinking.svg" alt="" className="w-8 h-8 bob" /><span className="text-working">Looking through your posts</span></p></div>}
         {!most && !asking && (
           <div className="flex flex-wrap items-center gap-4"><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>Chat comes with a paid plan.</p><Button variant="primary" size="sm" onClick={() => { window.location.hash = '#/upgrade'; }}>See plans</Button></div>
         )}
-        {most > 0 && !chat.length && !asking && !failed && (
-          <div><img src="/mascot/chumoku-happy.png" alt="" className="w-24 h-auto mb-6" /><div className="flex flex-wrap gap-2">{STARTERS.map(s => <button key={s} type="button" className="chip net" onClick={() => send(s)}>{s}</button>)}</div></div>
+        {empty && (
+          <div className="chat-hi"><img src="/mascot/chumoku-happy.png" alt="" />{STARTERS.map(s => <button key={s} type="button" onClick={() => send(s)}>{s}<Send className="w-4 h-4" /></button>)}</div>
         )}
         <div ref={end} className="chat-end" />
       </div>

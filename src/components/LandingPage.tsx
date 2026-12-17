@@ -1,9 +1,9 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   AltArrowDownOutlineIcon as ChevronDown, CloseCircleOutlineIcon as X,
   HamburgerMenuOutlineIcon as Menu, LetterOutlineIcon as Mail,
 } from '@solar-icons/react';
-import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
+import { BETA_KEY, DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
 import { FAQS } from '../lib/faq';
 import { NETWORKS, NETWORK_IDS, PLANS } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
@@ -30,6 +30,14 @@ export function LandingPage() {
   const [accounts, setAccounts] = useState('');
   const [mobileMenu, setMobileMenu] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // A beta link: the code waits in the browser while they sign up.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('beta');
+    if (!code) return;
+    try { localStorage.setItem(BETA_KEY, code.slice(0, 60)); } catch { /* private mode */ }
+    setAuthModal('signup');
+  }, []);
 
   // The page scrolls in a div, not the window, so anchor hrefs would jump the
   // wrong box.
@@ -161,7 +169,7 @@ export function LandingPage() {
 
         {/* ── MCP: what it is, how it is done, what it is like ──────────────── */}
         <section id="mcp" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
-          <div className="glow mcp-panel">
+          <div className="glow glow--rose mcp-panel">
             <div>
               <h2 className="land-h">Your AI has never seen your channel.</h2>
               <p className="text-[16px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and it knows your numbers.</p>
