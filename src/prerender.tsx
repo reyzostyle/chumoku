@@ -104,30 +104,24 @@ export function render(): PrerenderRoute[] {
       // already: index.html was updated for the current product and the live
       // page still served "AI toolkit for short-form content" in its title,
       // because this is the copy that actually reaches the crawler.
-      // The title carries the category on purpose. Searching the brand name
-      // returns a Japanese timber company, and "the shorts workspace" does not
-      // tell a search result or an answer engine which industry this is - the
-      // nouns that separate them are "video" and "creators". The description
-      // opens "Chumoku finds the YouTube Shorts ..." for the same reason: that
-      // is the sentence an answer engine lifts when asked what Chumoku is. Keep
-      // it under ~155 characters, Google cut the longer one mid-sentence.
+      // Under ~155 characters, or Google cuts it mid-sentence.
       path: '/',
-      title: 'Chumoku - Steal viral ideas for your Shorts, TikToks and Reels',
+      title: 'Chumoku - Every social account in one table',
       description:
-        "Chumoku finds the Shorts, TikToks and Reels blowing up in your niche and turns each one into your idea, outline and script. Never wonder what to post next.",
+        "Track followers, views and posts across 17 social networks in one table, your accounts and the ones you watch. Ask why a post worked. Works inside Claude.",
       html: wrap(<LandingPage />),
     },
     {
       path: '/privacy',
       title: 'Privacy Policy - Chumoku',
       description:
-        'How Chumoku handles your data, what the YouTube connection reads, what the Chrome extension does, and what is stored.',
+        'How Chumoku handles your data, what it reads about the accounts you track, and what is stored.',
       html: wrap(<PrivacyPolicy />),
     },
     {
       path: '/terms',
       title: 'Terms of Service - Chumoku',
-      description: 'The terms covering use of Chumoku, billing, credits and cancellation.',
+      description: 'The terms covering use of Chumoku.',
       html: wrap(<TermsOfService />),
     },
     {

@@ -1,7 +1,7 @@
 import { ArrowLeftOutlineIcon as ArrowLeft } from '@solar-icons/react';
 import { SUPPORT_EMAIL } from '../lib/brand';
 
-const UPDATED = 'July 1, 2026';
+const UPDATED = 'December 17, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -43,9 +43,11 @@ export function TermsOfService() {
 
           <Section title="2. The service">
             <p>
-              Chumoku is a tool that helps creators analyze YouTube content to improve hooks, scripts, and
-              performance. Features, limits, and pricing may change over time. We may add, modify, or
-              remove features at our discretion.
+              Chumoku shows public information about social media accounts you choose to track, and
+              answers questions about it. The numbers come from the networks through third parties and
+              may be late, rounded, incomplete or missing. Chumoku is not affiliated with or endorsed by
+              any of those networks. Features, limits and pricing may change, and we may add or remove
+              features at our discretion.
             </p>
           </Section>
 
@@ -59,10 +61,10 @@ export function TermsOfService() {
 
           <Section title="4. Connecting your YouTube account">
             <p>
-              Some features require you to connect your YouTube account via Google OAuth. By connecting, you
-              authorize Chumoku to access your YouTube data on a read-only basis as described in our{' '}
+              Tracking does not need access to any account. If you connected your YouTube account to an
+              earlier version of Chumoku, or connect it in a Chumoku app, you authorize Chumoku to access your YouTube data on a read-only basis as described in our{' '}
               <a href="/privacy" className="text-[var(--accent)] hover:underline">Privacy Policy</a>. You can
-              disconnect at any time from the app settings or from your Google Account permissions.
+              disconnect at any time from your Google Account permissions.
             </p>
           </Section>
 
@@ -70,6 +72,7 @@ export function TermsOfService() {
             <p>You agree not to:</p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>Use the Service for any unlawful purpose or in violation of YouTube's or Google's terms.</li>
+              <li>Use the Service to stalk, profile or monitor private individuals.</li>
               <li>Attempt to circumvent usage limits, security, or access controls.</li>
               <li>Reverse engineer, scrape, or resell the Service without permission.</li>
               <li>Use the Service to harass, infringe, or harm others.</li>
@@ -78,7 +81,8 @@ export function TermsOfService() {
 
           <Section title="6. Payments and subscriptions">
             <p>
-              Paid plans are billed through Stripe. Subscriptions renew automatically until cancelled. Fees
+              The tracker is currently free, within daily limits. Paid plans, where offered, are billed
+              through Stripe. Subscriptions renew automatically until cancelled. Fees
               are non-refundable except where required by law. We may change pricing with reasonable notice;
               changes apply to subsequent billing periods.
             </p>

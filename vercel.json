@@ -4,6 +4,7 @@
     { "source": "/guides/:slug", "destination": "/blog/:slug", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/mcp/:key", "destination": "https://ezlousklksipvwuinpzq.supabase.co/functions/v1/mcp?key=:key" },
+    { "source": "/((?!\\.well-known/).*)", "destination": "/index.html" }
   ]
 }

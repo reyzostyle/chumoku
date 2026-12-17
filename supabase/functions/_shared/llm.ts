@@ -66,7 +66,8 @@ function resolveModel(tier: LLMCallOptions['tier']): { provider: string; model: 
 // - Pro cannot go below a minimum budget, so it gets a wider ceiling instead.
 export function geminiGenerationConfig(model: string, maxTokens: number): Record<string, unknown> {
   if (/flash-lite/i.test(model)) return { maxOutputTokens: maxTokens };
-  const newFlash = /gemini-(3\.[6-9]|[4-9])[\d.]*-flash/i.test(model);
+  // Gemini 4 has no "flash" in its names (Hydrogen, Neon) and follows the same rule.
+  const newFlash = /gemini-(3\.[6-9][\d.]*-flash|[4-9])/i.test(model);
   if (newFlash) return { maxOutputTokens: maxTokens + 2048, thinkingConfig: { thinkingLevel: 'low' } };
   if (/flash/i.test(model)) return { maxOutputTokens: maxTokens, thinkingConfig: { thinkingBudget: 0 } };
   return { maxOutputTokens: maxTokens * 4 };
@@ -228,6 +229,8 @@ export interface ToolCall {
 }
 
 export interface LLMToolOptions extends LLMCallOptions {
+  /** A Gemini model by name, over whatever the tier would pick. */
+  model?: string;
   tools: ToolSpec[];
   /** Runs the tool and returns whatever should go back to the model. */
   run: (call: ToolCall) => Promise<unknown>;
@@ -240,7 +243,7 @@ export interface LLMToolOptions extends LLMCallOptions {
 const DEFAULT_MAX_ROUNDS = 3;
 
 export async function callLLMWithTools(prompt: string, opts: LLMToolOptions): Promise<string> {
-  const { provider, model } = resolveModel(opts.tier);
+  const { provider, model } = opts.model ? { provider: 'google', model: opts.model } : resolveModel(opts.tier);
 
   if (provider !== 'google') {
     throw new Error(

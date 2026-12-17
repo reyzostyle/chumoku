@@ -20,6 +20,9 @@ export const PENDING_CHAT_KEY = 'chumoku_pending_chat_message';
 // where people left", in the app or arriving as /?retention=<id>.
 export const OPEN_RETENTION_KEY = 'chumoku_open_retention';
 
+// What was typed on the landing page, for the add field after sign-up.
+export const PENDING_ADD_KEY = 'chumoku_pending_add';
+
 export type Intent = 'analyze' | 'steal' | 'share';
 
 // Share sheets send the link inside whatever text the app felt like adding

@@ -2,7 +2,7 @@ import { ArrowLeftOutlineIcon as ArrowLeft } from '@solar-icons/react';
 import { SUPPORT_EMAIL } from '../lib/brand';
 import { SITE_HOST } from '../lib/brand';
 
-const UPDATED = 'September 23, 2026';
+const UPDATED = 'December 17, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -37,8 +37,8 @@ export function PrivacyPolicy() {
 
           <Section title="Who we are">
             <p>
-              Chumoku ("Chumoku", "we", "us") is a service operated by Chumoku Media that helps creators
-              analyze their YouTube content to improve hooks, scripts, and performance. This policy
+              Chumoku ("Chumoku", "we", "us") is a service operated by Chumoku Media that shows
+              public social media accounts in one table. This policy
               explains what data we collect, how we use it, and the choices you have. It applies to the
               website at <span className="text-white">{SITE_HOST}</span>, the Chumoku application, and the
               Chumoku extension for Google Chrome.
@@ -53,11 +53,16 @@ export function PrivacyPolicy() {
                 details, used to create and secure your account.
               </li>
               <li>
-                <span className="text-white">Profile / onboarding data</span> — optional information you
-                provide such as your niche, experience level, goals, and audience description.
+                <span className="text-white">What you add</span> — your boards, the accounts on them, your
+                notes and the questions you ask.
               </li>
               <li>
-                <span className="text-white">YouTube data</span> — when you connect your YouTube account,
+                <span className="text-white">Public data about tracked accounts</span> — name, picture
+                link, follower count and recent public posts with their public counts. Readings of the same
+                public account are shared between everyone who tracks it; who tracks it is never shown.
+              </li>
+              <li>
+                <span className="text-white">YouTube data</span> — if you connected your YouTube account,
                 we access read-only data through the YouTube Data API (see the section below).
               </li>
               <li>
@@ -73,7 +78,8 @@ export function PrivacyPolicy() {
 
           <Section title="Google / YouTube user data">
             <p>
-              When you choose to connect your YouTube account, Chumoku requests the
+              Tracking accounts does not use this. An earlier version of Chumoku, and Chumoku apps that
+              offer it, can connect your YouTube account. In that case Chumoku requests the
               <span className="text-white"> https://www.googleapis.com/auth/youtube.readonly </span>
               scope. This is a read-only scope. We use it solely to read your own channel and video
               information (such as your videos, titles, descriptions, and public performance metrics) in
@@ -106,16 +112,15 @@ export function PrivacyPolicy() {
 
           <Section title="How we use your data">
             <ul className="list-disc pl-5 space-y-1.5">
-              <li>To provide the analysis, hook lab, and recommendation features of Chumoku.</li>
+              <li>To show your boards, answer your questions and keep your notes.</li>
               <li>To operate your account, apply usage limits, and prevent abuse.</li>
               <li>To process payments and manage subscriptions through Stripe.</li>
               <li>To communicate with you about your account and the service.</li>
             </ul>
             <p>
-              To generate insights, relevant content (such as video titles and metrics) may be sent to our
-              AI processing providers (e.g. Google Gemini and Anthropic Claude) strictly to produce your
-              analysis. These providers process the data on our behalf and are not permitted to use it to
-              train their models on your data or for their own purposes.
+              When you ask a question, the numbers and posts on that board, and the public video it is
+              about, are sent to our AI processing provider (Google Gemini) to write the answer. These
+              providers process the data on our behalf.
             </p>
           </Section>
 
@@ -123,8 +128,17 @@ export function PrivacyPolicy() {
             <p>
               We do not sell your personal data. We share data only with service providers who help us
               operate Chumoku — currently Supabase (database and authentication), Vercel (hosting), Stripe
-              (payments), and our AI processing providers — and only to the extent needed to provide the
+              (payments), Monid (reading public accounts), images.weserv.nl (resizing their pictures),
+              Microsoft Clarity (how the site is used) and our AI processing providers — and only to the extent needed to provide the
               service, or where required by law.
+            </p>
+          </Section>
+
+          <Section title="Claude and other MCP clients">
+            <p>
+              If you create a personal link in Settings, whoever holds it can read your boards and notes and
+              change them. We store only a one-way hash of it. You can turn it off or replace it at any
+              time. What an MCP client does with the answers is covered by that client's own policy.
             </p>
           </Section>
 
@@ -166,9 +180,8 @@ export function PrivacyPolicy() {
 
           <Section title="Data retention and deletion">
             <p>
-              We retain your data for as long as your account is active. You can disconnect your YouTube
-              account at any time from the app's settings, which revokes our stored access tokens. You may
-              also revoke Chumoku's access directly from your{' '}
+              We retain your data for as long as your account is active. If you connected YouTube, you can
+              revoke Chumoku's access from your{' '}
               <a
                 href="https://myaccount.google.com/permissions"
                 target="_blank"
@@ -177,8 +190,9 @@ export function PrivacyPolicy() {
               >
                 Google Account permissions
               </a>
-              . To delete your account and associated data, contact us at the address below and we will
-              delete it within a reasonable period, except where retention is required by law.
+              . You can delete your account, with your boards and notes, in Settings. Public readings of
+              tracked accounts are not tied to you and stay. If your own public account is tracked here and
+              you want it removed, write to us.
             </p>
           </Section>
 

@@ -243,9 +243,8 @@ export function BlogPost({ post }: { post: Post }) {
               answer engine treats it as one. */}
           <div className="mt-10 p-6" style={plate}>
             <p className="text-[15px] leading-[1.7]" style={{ color: 'var(--text)', opacity: 0.86 }}>
-              Chumoku does this reading for you: send it a Short and it watches the whole thing,
-              marks where attention drops, and tells you what to change in the edit. With your
-              channel connected it reads your real retention curve rather than guessing at it.
+              Chumoku puts every account you run and every one you watch in one table, with each post
+              next to what that account usually gets. Ask it why one worked and it watches the video.
             </p>
             <a
               href="/"

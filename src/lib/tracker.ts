@@ -1,43 +1,34 @@
-import { supabase, getSessionToken } from './supabase';
-import { callFunction } from './competitors';
-import type { Account, Day, Post } from '../../supabase/functions/_shared/tracker-core.ts';
+import { FUNCTIONS_URL, fetchWithRetry, getSessionToken } from './supabase';
+import type { Account, Board, Note } from '../../supabase/functions/_shared/tracker-core.ts';
 
 // The arithmetic lives beside the server code that uses the same numbers.
 export * from '../../supabase/functions/_shared/tracker-core.ts';
 
-// What the creator's own numbers say works, counted in writeRules: `times` is
-// the middle result of the videos that follow it, `rest` of those that do not.
-export interface Rule { text: string; posts: string[]; times: number; rest: number }
-
-export interface TrackerData {
+export interface TrackerState {
+  boards: Board[];
   accounts: Account[];
-  posts: Post[];
-  days: Day[];
-  rules: Record<string, Rule[]>;
+  notes: Note[];
+  connectedAt: string | null;   // when the Claude link was made
 }
 
-export async function loadTracker(userId: string): Promise<TrackerData> {
-  const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
-  const [accounts, posts, days, rules] = await Promise.all([
-    supabase.from('tracked_accounts').select('*').eq('user_id', userId).order('created_at'),
-    supabase.from('tracked_posts').select('*').eq('user_id', userId).order('published_at', { ascending: false }).limit(1000),
-    supabase.from('tracked_days').select('account_id, day, followers, views').eq('user_id', userId).gte('day', since).order('day'),
-    supabase.from('tracker_rules').select('brand, rules').eq('user_id', userId),
-  ]);
-  const error = accounts.error ?? posts.error ?? days.error ?? rules.error;
-  if (error) throw new Error(error.message);
-  return {
-    accounts: accounts.data as Account[],
-    posts: posts.data as Post[],
-    days: days.data as Day[],
-    rules: Object.fromEntries((rules.data ?? []).map(r => [r.brand, r.rules as Rule[]])),
-  };
-}
-
-export async function callTracker(body: Record<string, string>): Promise<void> {
-  const token = await getSessionToken();
-  if (!token) throw new Error('Not authenticated');
-  const res = await callFunction('tracker', token, body);
+// Everything the page asks for goes through one function. The server words only
+// the refusals a person can act on; anything else gets `fallback`.
+export async function tracker<T = unknown>(action: string, body: object = {}, fallback = 'That did not work. Try again.'): Promise<T> {
+  let res: Response;
+  try {
+    const token = await getSessionToken();
+    res = await fetchWithRetry(`${FUNCTIONS_URL}/tracker`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...body }),
+    });
+  } catch { throw new Error('No connection. Try again.'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  if (!res.ok) throw new Error(data.error || fallback);
+  return data as T;
 }
+
+// The platforms' own image links expire and many refuse to load on another
+// site, so pictures go through a public resizer.
+export const picture = (url: string, w: number, h = w) =>
+  `https://images.weserv.nl/?w=${w * 2}&h=${h * 2}&fit=cover&output=webp&url=${encodeURIComponent(url)}`;

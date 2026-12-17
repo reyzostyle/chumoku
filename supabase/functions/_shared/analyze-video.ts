@@ -21,11 +21,11 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 // multiple rounds, so a temporary spike on one model doesn't fail the request.
 // Takes a builder rather than a fixed body because the thinking config differs
 // per model (see buildGeminiBody).
-async function callGeminiWithRetry(buildBody: (model: string) => string, apiKey: string): Promise<Response> {
+async function callGeminiWithRetry(buildBody: (model: string) => string, apiKey: string, models = GEMINI_MODELS): Promise<Response> {
   let last: Response | null = null;
   const ROUNDS = 3;
   for (let round = 0; round < ROUNDS; round++) {
-    for (const model of GEMINI_MODELS) {
+    for (const model of models) {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: buildBody(model) }
@@ -53,7 +53,7 @@ async function callGeminiWithRetry(buildBody: (model: string) => string, apiKey:
 export async function watchVideo(
   source: { fileUri: string; mimeType: string },
   prompt: string,
-  opts: { system?: string; maxTokens: number },
+  opts: { system?: string; maxTokens: number; models?: string[] },
 ): Promise<string> {
   const apiKey = Deno.env.get('GEMINI_API_KEY');
   if (!apiKey) throw new Error('Gemini API key not configured');
@@ -80,7 +80,7 @@ export async function watchVideo(
     });
   };
 
-  const res = await callGeminiWithRetry(buildBody, apiKey);
+  const res = await callGeminiWithRetry(buildBody, apiKey, opts.models);
   if (!res.ok) throw new Error(`Gemini video call failed (${res.status}): ${await res.text()}`);
   const data = await res.json();
   const cand = data.candidates?.[0];

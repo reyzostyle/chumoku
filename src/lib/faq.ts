@@ -1,47 +1,33 @@
-// The FAQ, in one place.
-//
-// It is rendered twice: as the section a person opens on the landing page, and
-// as FAQPage JSON-LD in the head, which is what an answer engine quotes. Those
-// were two hand-maintained copies with a comment asking whoever edits one to
-// remember the other. The build generates the second from this now.
-//
-// Written for extraction, not for reading top to bottom. An engine lifts the
-// FIRST sentence, so each answer opens with a complete answer to the question
-// and everything after it is support. And written plainly: most of the people
-// asking do not have English as a first language.
-// Kept short on purpose: questions of about the same length, answers of one or
-// two sentences, the first of which is the whole answer.
+// The FAQ, in one place: the section a person opens on the landing page, and
+// the FAQPage JSON-LD the build writes into the head, which is what an answer
+// engine quotes. The first sentence of each answer is the whole answer.
 export const FAQS: { q: string; a: string }[] = [
   {
     q: 'What does Chumoku do?',
-    a: 'It finds Shorts blowing up in your niche and rebuilds them for your channel: your version of the idea, an outline, then the script.',
+    a: 'It puts your social accounts and the ones you watch in one table. You pick the accounts, the numbers and their order, and you can ask why a post worked.',
   },
   {
-    q: 'Is there a free plan?',
-    a: 'No. Plus is ten new ideas every morning and about 30 scripts a month, Pro about 100. A script or a steal costs 3 credits, a chat message 1.',
+    q: 'Which networks work?',
+    a: 'YouTube, TikTok, Instagram, X, Threads, Facebook, LinkedIn, Twitch, Telegram, Reddit, Bluesky, Pinterest, Snapchat, Spotify, SoundCloud, GitHub and Truth Social.',
   },
   {
-    q: 'Do I need to connect YouTube?',
-    a: 'No, but it gets sharper. Connected, it reads your real retention and names the second people left.',
+    q: 'Do I need to connect my accounts?',
+    a: 'No. A name or a link is enough, so it works for competitors too. Only public accounts can be read: no passwords, no permissions.',
   },
   {
-    q: 'Does it work for TikTok or Reels?',
-    a: 'Yes. Follow TikTok and Instagram accounts next to YouTube channels, and add your own to see what worked for you.',
+    q: 'How fresh are the numbers?',
+    a: 'They are read when you open a board and the last reading is older than twelve hours, or when you press refresh.',
   },
   {
-    q: 'What does the extension do?',
-    a: 'It puts Steal and Ask on every Short on YouTube. Steal turns any Short into an outline for your channel; Ask talks it through.',
+    q: 'Why is a number missing?',
+    a: 'Not every network shows every number. LinkedIn and Threads do not show views to the public, and growth appears from the second day on.',
   },
   {
-    q: 'How does it find ideas?',
-    a: 'It shows only Shorts that beat their own channel\'s usual views, each pitched as your version. A script costs 3 credits.',
+    q: 'How does it work with Claude?',
+    a: 'Settings gives you a personal link. Paste it into Claude as a connector and it can read your boards, add accounts and save notes from any chat.',
   },
   {
-    q: 'What is Chumoku brain?',
-    a: 'A profile of your channel it writes from your uploads, in one click. Every idea and script after that is written for you.',
-  },
-  {
-    q: 'Can I cancel anytime?',
-    a: 'Yes, from the billing portal. You keep access until the period you paid for ends.',
+    q: 'What does it cost?',
+    a: 'Nothing while it is new.',
   },
 ];

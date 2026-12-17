@@ -1,29 +1,23 @@
 // deno-lint-ignore-file no-explicit-any
-import { watchVideo } from './analyze-video.ts';
-import { callLLM } from './llm.ts';
-import { parseModelJson } from './json.ts';
-import { languageRule } from './language.ts';
-import { NETWORK_NAMES, ageDays, median, pieces, timesUsual, usuals, type Account, type Network, type Piece, type Post, type Watched } from './tracker-core.ts';
+import { profileUrl, type Account, type Network, type Post } from './tracker-core.ts';
 
-// Where the tracker's numbers come from and what is made of them. Two services
-// and nothing else: Monid reads the four platforms, Gemini watches and thinks.
+// Reading a public account through Monid. One table says which calls each
+// network needs; everything else is turning their dialects into one Post.
 
-// ── Monid ────────────────────────────────────────────────────────────────────
-// AnyAPI behind it answers for every platform in one shape and switches source
-// by itself when one is down. Passed in, so a local run can go through the CLI.
-export type Run = (endpoint: string, body: Record<string, unknown>) => Promise<any>;
+// Passed in, so a local run can go through the command line instead.
+export type Run = (provider: string, endpoint: string, input: Record<string, unknown>) => Promise<any>;
 
-export const monid: Run = async (endpoint, body) => {
+export const monid: Run = async (provider, endpoint, input) => {
   const key = Deno.env.get('MONID_API_KEY');
   if (!key) throw new Error('MONID_API_KEY is not set');
   const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
   const res = await fetch('https://api.monid.ai/v1/run', {
     method: 'POST', headers,
-    body: JSON.stringify({ provider: 'anyapi', endpoint, input: { body }, maxCost: 0.01 }),
+    body: JSON.stringify({ provider, endpoint, input: provider === 'anyapi' ? { body: input } : { queryParams: input }, maxCost: 0.01 }),
   });
   let run = await res.json().catch(() => null);
-  for (let i = 0; i < 30 && run?.runId && ['READY', 'RUNNING'].includes(run.status); i++) {
-    await new Promise(ok => setTimeout(ok, 2000));
+  for (let i = 0; i < 40 && run?.runId && ['READY', 'RUNNING'].includes(run.status); i++) {
+    await new Promise(ok => setTimeout(ok, 1500));
     run = await (await fetch(`https://api.monid.ai/v1/runs/${run.runId}`, { headers })).json();
   }
   if (run?.status !== 'COMPLETED' || !run.output) {
@@ -32,197 +26,163 @@ export const monid: Run = async (endpoint, body) => {
   return run.output;
 };
 
-// ── Reading an account ───────────────────────────────────────────────────────
 export interface Reading {
-  profile: Pick<Account, 'handle' | 'name' | 'avatar' | 'followers' | 'problem'>;
-  posts: Omit<Post, 'account_id' | 'history' | 'watched'>[];
+  profile: Pick<Account, 'name' | 'avatar' | 'followers' | 'problem'>;
+  posts: Post[] | null;             // null: this network gives no posts
+  covers: string | null;             // see statsOf
+  files: Map<string, string>;        // post id -> the video file, good for hours
 }
-type Raw = Reading['posts'][number];
 
-const PROFILE: Record<Network, string> = {
-  youtube: '/youtube.channel', tiktok: '/tiktok.profile', instagram: '/instagram.profile', x: '/twitter.profile',
-};
-// Instagram's post list has no view counts and its reel list has no photos.
-// On X one of the sources answers without view counts, so the good ones are
-// named, in the order to try them (compared 2026-12-17).
-const LISTS: Record<Network, { endpoint: string; key: string; kind?: Post['kind']; routes?: string[] }[]> = {
-  youtube: [{ endpoint: '/youtube.channel_shorts', key: 'shorts', kind: 'short' }, { endpoint: '/youtube.channel_videos', key: 'videos', kind: 'video' }],
-  tiktok: [{ endpoint: '/tiktok.profile_videos', key: 'videos', kind: 'short' }],
-  instagram: [{ endpoint: '/instagram.user_reels', key: 'reels', kind: 'short' }, { endpoint: '/instagram.user_posts', key: 'posts' }],
-  x: [{ endpoint: '/twitter.user_tweets', key: 'tweets', routes: ['armadillo', 'backchannel', 'getxapi'] }],
-};
+// ── What to ask ──────────────────────────────────────────────────────────────
+interface Call { endpoint: string; input: Record<string, unknown>; list?: string; provider?: string; routes?: string[]; keep?: (r: any) => boolean }
+const call = (endpoint: string, input: Record<string, unknown>, list?: string, rest: Partial<Call> = {}): Call => ({ endpoint, input, list, ...rest });
 
-const seconds = (r: any): number | null => {
-  // Some sources answer 0 for "not known".
-  if (r.durationSeconds != null) return Number(r.durationSeconds) || null;
-  const clock: string | undefined = r.duration ?? r.lengthText;
-  if (!clock || !/^[\d:]+$/.test(clock)) return null;
-  return clock.split(':').reduce((s, n) => s * 60 + Number(n), 0);
-};
-const count = (v: any): number | null => (v == null ? null : Number(v));
-
-// The file itself, for the model to watch. Signed links die within hours, so it
-// is read off a fresh list and never stored.
-export const fileOf = (r: any): string | null => r.videoUrl ?? r.media?.find((m: any) => m.videoUrl)?.videoUrl ?? null;
-
-export function toPost(network: Network, r: any, kind?: Post['kind']): Raw | null {
-  if (!r?.id || !r.createdUtc) return null;
-  const video = !!fileOf(r);
-  if (network === 'x') {
-    // Replies and reposts are conversation, not posts.
-    if (r.isReply || r.retweetedPost || String(r.text ?? '').startsWith('@')) return null;
-    kind = video ? 'short' : r.media?.length ? 'photo' : 'text';
+function callsFor(network: Network, handle: string): { profile: Call; posts: Call[] } {
+  const url = profileUrl(network, handle);
+  const h = { handle }, u = { username: handle };
+  switch (network) {
+    case 'youtube': {
+      const who = /^UC[\w-]{22}$/.test(handle) ? { channelId: handle } : h;
+      return { profile: call('/youtube.channel', who), posts: [call('/youtube.channel_shorts', who, 'shorts'), call('/youtube.channel_videos', who, 'videos')] };
+    }
+    case 'tiktok': return { profile: call('/tiktok.profile', h), posts: [call('/tiktok.profile_videos', h, 'videos')] };
+    // The post list has no view counts and the reel list has no photos; a clip
+    // in the post list is the same reel without its views.
+    case 'instagram': return { profile: call('/instagram.profile', h), posts: [
+      call('/instagram.user_reels', h, 'reels'), call('/instagram.user_posts', h, 'posts', { keep: r => r.productType !== 'clips' })] };
+    // One of X's sources answers without view counts, so the good ones are
+    // named, in the order to try them (compared 2026-12-17).
+    case 'x': return { profile: call('/twitter.profile', h), posts: [call('/twitter.user_tweets', h, 'tweets', {
+      routes: ['armadillo', 'backchannel', 'getxapi'], keep: r => !r.isReply && !r.retweetedPost && !String(r.text ?? '').startsWith('@') })] };
+    case 'threads': return { profile: call('/threads.profile', u), posts: [call('/threads.user_posts', h, 'posts')] };
+    case 'facebook': return { profile: call('/facebook.profile', { url }), posts: [
+      call('/facebook.profile_reels', { url }, 'reels'), call('/facebook.profile_posts', { url }, 'posts', { keep: r => !/\/reel\//.test(r.url ?? '') })] };
+    case 'linkedin': return handle.startsWith('company/')
+      ? { profile: call('/linkedin.company', { url }), posts: [call('/linkedin.company_posts', { url, limit: 20 }, 'items')] }
+      : { profile: call('/linkedin.profile', { url }), posts: [call('/linkedin.profile_posts_full', { url }, 'items')] };
+    case 'twitch': return { profile: call('/twitch/profile', h, undefined, { provider: 'scrapecreators' }), posts: [] };
+    case 'telegram': return { profile: call('/telegram.channel', h), posts: [call('/telegram.channel_posts', h, 'posts')] };
+    case 'reddit': {
+      const name = handle.replace(/^\w+\//, '');
+      return handle.startsWith('r/')
+        ? { profile: call('/reddit.subreddit_details', { subreddit: name }), posts: [call('/reddit.subreddit_posts', { subreddit: name, sort: 'new' }, 'posts')] }
+        : { profile: call('/reddit.profile', { username: name }), posts: [call('/reddit.user_posts', { username: name }, 'posts')] };
+    }
+    case 'bluesky': return { profile: call('/bluesky.profile', h), posts: [call('/bluesky.user_posts', h, 'posts', { keep: r => r.authorHandle === handle })] };
+    case 'pinterest': return { profile: call('/pinterest/profile', u, undefined, { provider: 'litescrape' }), posts: [] };
+    case 'snapchat': return { profile: call('/snapchat.profile', u), posts: [] };
+    case 'spotify': return { profile: call('/spotify.artist', { id: handle }), posts: [] };
+    case 'soundcloud': return { profile: call('/soundcloud/artist', h, undefined, { provider: 'scrapecreators' }), posts: [] };
+    case 'github': return { profile: call('/github.user', h), posts: [] };
+    case 'truthsocial': return { profile: call('/truthsocial.profile', h), posts: [call('/truthsocial.user_posts', h, 'posts')] };
   }
-  // A pinned post is already in the list by date; on Instagram a clip in the
-  // photo list is the same reel without its views.
-  if (network === 'instagram' && !kind) {
-    if (r.productType === 'clips') return null;
-    kind = video ? 'short' : 'photo';
-  }
+}
+
+// ── One shape out of many ────────────────────────────────────────────────────
+const first = (...v: any[]) => v.find(x => x != null && x !== '');
+const num = (...v: any[]): number | null => { const n = Number(first(...v) ?? NaN); return Number.isFinite(n) ? n : null; };
+const fileOf = (r: any): string | null => first(r.videoUrl, r.media?.find?.((m: any) => m.videoUrl)?.videoUrl, r.postVideo?.url) ?? null;
+
+const timeOf = (r: any): number => (r?.createdUtc ? r.createdUtc * 1000 : Date.parse(r?.publishedAt ?? ''));
+
+function addressOf(network: Network, r: any): string {
+  if (network === 'twitch') return `https://www.twitch.tv/videos/${r.id}`;
+  if (network === 'reddit' && r.permalink) return `https://www.reddit.com${r.permalink}`;
+  if (network === 'bluesky') return `https://bsky.app/profile/${r.authorHandle}/post/${r.id}`;
+  const code = first(r.code, r.shortcode, r.shortCode);
+  if (network === 'instagram' && code) return `https://www.instagram.com/p/${code}/`;
+  return String(first(r.url, r.shareUrl) ?? '');
+}
+
+export function toPost(network: Network, r: any): Post | null {
+  const at = timeOf(r);
+  if (!r?.id || !Number.isFinite(at)) return null;
+  const e = r.engagement ?? {};
   return {
-    post_id: String(r.id), network, kind: kind ?? 'video',
-    title: String(r.title ?? r.caption ?? r.text ?? '').slice(0, 500),
-    url: r.url ?? '',
-    thumb: r.image ?? r.media?.[0]?.url ?? null,
-    duration: seconds(r),
-    published_at: new Date(r.createdUtc * 1000).toISOString(),
-    views: count(r.views ?? r.plays),
-    likes: count(r.likes), comments: count(r.comments ?? r.replies),
+    id: String(r.id),
+    title: String(first(r.title, r.caption, r.text) ?? '').replace(/\s+/g, ' ').trim().slice(0, 220),
+    url: addressOf(network, r),
+    thumb: first(r.image, r.thumbnail, r.thumbnailUrl, r.previewThumbnailURL, r.media?.[0]?.image, r.media?.[0]?.url, r.images?.[0]?.url) ?? null,
+    at: new Date(at).toISOString(),
+    video: network === 'youtube' || network === 'twitch' || !!fileOf(r),
+    views: num(r.views, r.plays, r.viewCount),
+    // YouTube's list says 0 where it does not know.
+    likes: network === 'youtube' && !r.likes ? null : num(r.likes, r.likeCount, e.reactions?.length === undefined ? e.reactions : undefined, e.likes, r.score,
+      Array.isArray(r.reactions) && r.reactions.length ? r.reactions.reduce((n: number, x: any) => n + (x.count ?? 0), 0) : undefined),
+    comments: num(r.comments, r.commentCount, r.replies, r.replyCount, r.numComments, e.comments),
   };
 }
 
-export async function readAccount(run: Run, network: Network, handle: string, pages = 1): Promise<Reading & { files: Map<string, string> }> {
-  const answer = await run(PROFILE[network], { handle });
-  const p = answer?.data;
-  const files = new Map<string, string>();
-  if (!p) return { profile: { handle, name: null, avatar: null, followers: null, problem: 'not_found' }, posts: [], files };
-  const profile: Reading['profile'] = {
-    handle: String(p.handle ?? handle).replace(/^@/, ''),
-    name: p.displayName ?? p.title ?? null, avatar: p.avatarUrl ?? null,
-    followers: count(p.followers ?? p.subscribers), problem: p.private ? 'private' : null,
+function toProfile(p: any): Reading['profile'] {
+  // Snapchat answers with a list of one.
+  if (Array.isArray(p?.items)) p = p.items[0];
+  if (p?.profile) p = p.profile;
+  const name = first(p?.displayName, p?.fullName, p?.full_name, p?.title, p?.name, p?.username, p?.login, p?.handle,
+    [p?.firstName, p?.lastName].filter(Boolean).join(' '));
+  if (!p || (!name && !p.id)) return { name: null, avatar: null, followers: null, problem: 'not_found' };
+  return {
+    name: p.firstName ? `${p.firstName} ${p.lastName ?? ''}`.trim() : name ?? null,
+    avatar: first(p.avatarUrl, p.profilePicUrl, p.profileImageURL, p.avatar_url, p.photo, p.logoUrl, p.iconUrl, p.image_medium_url, p.image) ?? null,
+    followers: num(p.followers, p.subscribers, p.followerCount, p.followers_count, p.follower_count),
+    problem: p.private || p.isPrivate ? 'private' : null,
   };
-  if (profile.problem) return { profile, posts: [], files };
+}
 
-  const posts = new Map<string, Raw>();
-  await Promise.all(LISTS[network].map(async ({ endpoint, key, kind, routes = [undefined] as (string | undefined)[] }) => {
-    let cursor: string | undefined;
-    let route = 0;
-    for (let i = 0; i < pages; i++) {
-      const ask = () => run(endpoint, { handle, ...(cursor ? { cursor } : {}), ...(routes[route] ? { route: routes[route] } : {}) });
-      let page;
-      // A cursor belongs to the source that gave it, so only the first page may switch.
-      for (;;) {
-        try { page = await ask(); break; } catch (e) {
-          if (i > 0 || route >= routes.length - 1) throw e;
-          route++;
-        }
-      }
-      for (const r of page?.data?.[key] ?? []) {
-        const post = toPost(network, r, kind);
-        if (!post) continue;
-        posts.set(post.post_id, post);
-        const file = fileOf(r);
-        if (file) files.set(post.post_id, file);
-      }
-      cursor = page?.data?.nextCursor ?? undefined;
-      if (!cursor) break;
+// TikTok's links in a post list open only with its own cookies, so a file that
+// anyone may download is asked for by the post. Some sources answer with a page
+// address instead of a file (2026-12-17), so they are tried by name.
+export async function tiktokFile(run: Run, url: string): Promise<string | null> {
+  for (const route of ['armadillo', 'osprey', 'anteater']) {
+    const d = (await run('anyapi', '/tiktok.video_download', { url, route }).catch(() => null))?.data;
+    const file = [d?.sdVideoUrl, d?.videoUrl].find(u => u && !u.includes('www.tiktok.com/'));
+    if (file) return file;
+  }
+  return null;
+}
+
+const KEEP = 60;
+
+export async function readAccount(run: Run, network: Network, handle: string): Promise<Reading> {
+  const { profile: ask, posts: lists } = callsFor(network, handle);
+  const answer = await run(ask.provider ?? 'anyapi', ask.endpoint, ask.input);
+  const raw = answer?.found === false ? null : answer?.data ?? (ask.provider ? answer : null);
+  const profile = toProfile(raw);
+  // Reddit answers 0 for people whatever they have, and nothing for communities.
+  if (network === 'reddit') profile.followers = null;
+  const files = new Map<string, string>();
+  if (profile.problem) return { profile, posts: [], covers: null, files };
+
+  const posts = new Map<string, Post>();
+  let covers: string | null = null;
+  const reach = (at: string) => { if (!covers || at > covers) covers = at; };
+  const take = (list: any[], more: boolean, keep?: Call['keep']) => {
+    const found = list.filter(r => !keep || keep(r)).map(r => ({ r, post: toPost(network, r) })).filter(x => x.post) as { r: any; post: Post }[];
+    for (const { r, post } of found) {
+      posts.set(post.id, post);
+      const file = fileOf(r);
+      if (file) files.set(post.id, file);
+    }
+    // The last one in the list, not the oldest: a pinned post is old and first.
+    // Replies count here too, since the page reached that far back.
+    const end = more ? timeOf(list[list.length - 1]) : NaN;
+    if (Number.isFinite(end)) reach(new Date(end).toISOString());
+  };
+  if (network === 'twitch') take(raw.allVideos ?? [], (raw.allVideos?.length ?? 0) >= 12);
+
+  // A list that fails leaves the profile standing: half a row beats none. All
+  // of them failing is a failed read.
+  const done = await Promise.allSettled(lists.map(async l => {
+    const routes = l.routes ?? [undefined];
+    for (let i = 0; ; i++) {
+      try {
+        const page = await run('anyapi', l.endpoint, { ...l.input, ...(routes[i] ? { route: routes[i] } : {}) });
+        return take(page?.data?.[l.list!] ?? [], !!page?.data?.nextCursor || (page?.data?.[l.list!]?.length ?? 0) >= Number(l.input.limit ?? Infinity), l.keep);
+      } catch (e) { if (i >= routes.length - 1) throw e; }
     }
   }));
-  return { profile, posts: [...posts.values()], files };
-}
-
-// ── Watching ─────────────────────────────────────────────────────────────────
-const WATCH = `Watch this short video and report only what is on screen and what is said. No praise, no advice.
-
-Return JSON:
-{
-  "hook": "the first words said or shown, verbatim, up to 12 words, in their original language",
-  "first_second": "what is on screen in the very first second, under 12 words",
-  "about": "what the video is about, under 14 words",
-  "format": "2 to 4 words naming the format, e.g. talking head, motion graphics, screen recording, before and after",
-  "face": true if a real person's face is on camera at any point, else false
-}`;
-
-export async function watchPost(source: { fileUri: string; mimeType: string }): Promise<Watched> {
-  const w = parseModelJson<Watched>(await watchVideo(source, WATCH, { maxTokens: 600 }));
-  return {
-    hook: String(w.hook ?? '').slice(0, 140), first_second: String(w.first_second ?? '').slice(0, 140),
-    about: String(w.about ?? '').slice(0, 160), format: String(w.format ?? '').slice(0, 40), face: !!w.face,
-  };
-}
-
-// The two ends first: a rule comes out of what beat the usual set against what
-// fell under it, and the middle teaches nothing.
-export function worthWatching(all: Piece[], limit: number): Piece[] {
-  const todo = all.filter(p => !p.watched && p.best != null && p.posts.some(x => x.kind === 'short'));
-  const ranked = [...todo].sort((a, b) => b.best! - a.best!);
-  const out: Piece[] = [];
-  while (out.length < limit && ranked.length) {
-    out.push(ranked.shift()!);
-    if (out.length < limit && ranked.length) out.push(ranked.pop()!);
-  }
-  return out;
-}
-
-// ── The rules ────────────────────────────────────────────────────────────────
-// The model words a rule and names the videos that follow it. The numbers under
-// it are counted here: asked for proof in words, it miscounted (2026-12-17).
-export interface Rule { text: string; posts: string[]; times: number; rest: number }
-const CLEAR_GAP = 1.5;
-
-const RULES = `You read one creator's own numbers and tell them what their audience responds to.
-
-Every video lists how many times the account's usual views it got on each platform, and what is in it.
-
-How to read it:
-- 1x is an ordinary day. Only clear gaps mean something: 1.5x and up worked, 0.6x and under did not.
-- A video that did fine on one platform and died on another was not shown there. That is the platform, not the video: never draw a content rule from it.
-- A rule needs at least 3 videos behind it AND something on the other side that lacks it. Before writing one, look through the whole list for videos that break it; if there are nearly as many, there is no rule. If the numbers do not separate anything, return fewer rules, or none. An empty list is a correct answer.
-- Compare like with like: do not judge a post from one account by another account's usual.
-
-Write each rule as one plain sentence telling them what to do, under 14 words, naming the concrete thing (the opening, the topic, the format, the length). No "consider", no "try to", no marketing words, no dashes.
-"videos" lists EVERY video in the list that follows the rule, including the ones that did badly. Leaving a bad one out makes the rule a lie.
-
-Return JSON: {"rules":[{"text":"...","videos":[1,2,3]}]}, at most 5, strongest first.`;
-
-export async function writeRules(posts: Post[], accounts: Account[], language: string | null): Promise<Rule[]> {
-  const usual = usuals(posts);
-  const handle = new Map(accounts.map(a => [a.id, a.handle]));
-  // Every finished video, not only the watched ones: those are the two ends,
-  // and a rule read off the ends alone is wrong about the middle.
-  const seen = pieces(posts).filter(p => p.best != null && ageDays(p) >= 3 && p.posts.some(x => x.kind !== 'photo')).slice(0, 80);
-  if (seen.filter(p => p.watched).length < 6) return [];
-  // The middle of every reading, so one lucky video cannot carry a rule.
-  const typical = (list: Piece[]) => {
-    const all = list.flatMap(p => p.posts.map(x => timesUsual(x, usual))).filter((n): n is number => n != null);
-    return all.length ? median(all) : 0;
-  };
-  // Short numbers instead of the real keys: the model copies "12" correctly.
-  const lines = seen.map((p, i) => {
-    const where = p.posts.map(x => {
-      const t = timesUsual(x, usual);
-      return t == null ? null : `${NETWORK_NAMES[x.network]} @${handle.get(x.account_id)} ${t.toFixed(1)}x (${x.views} views)`;
-    }).filter(Boolean).join(', ');
-    const w = p.watched;
-    const length = p.posts.find(x => x.duration != null)?.duration;
-    const inside = w
-      ? `opens with: "${w.hook}" | first second: ${w.first_second} | about: ${w.about} | format: ${w.format}${w.face ? ', face on camera' : ', no face'}`
-      : `titled: "${p.title.slice(0, 90)}" | not watched`;
-    return `[${i + 1}] ${where}\n  ${inside}${length ? ` | ${Math.round(length)}s` : ''}`;
-  });
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const text = await callLLM(`${lines.join('\n')}${languageRule(language)}`, { system: RULES, maxTokens: 2500, tier: 'writer' });
-      return (parseModelJson<{ rules: { text: string; videos: number[] }[] }>(text).rules ?? [])
-        .map(r => {
-          const follow = new Set((r.videos ?? []).map(n => seen[Number(n) - 1]).filter(Boolean));
-          const times = typical([...follow]), rest = typical(seen.filter(p => !follow.has(p)));
-          return { text: String(r.text ?? ''), posts: [...follow].map(p => p.key), times, rest };
-        })
-        .filter(r => r.text && r.posts.length >= 3 && seen.length - r.posts.length >= 3 && r.times >= r.rest * CLEAR_GAP)
-        .slice(0, 4);
-    } catch (e) {
-      if (attempt) throw e;
-    }
-  }
+  if (lists.length && done.every(d => d.status === 'rejected')) throw (done[0] as PromiseRejectedResult).reason;
+  const sorted = [...posts.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
+  const kept = sorted.slice(0, KEEP);
+  if (kept.length < sorted.length) reach(kept[KEEP - 1].at);
+  return { profile, posts: lists.length || network === 'twitch' ? kept : null, covers, files };
 }

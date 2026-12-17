@@ -1,227 +1,250 @@
-// The tracker's arithmetic, with no network in it: shared by the edge function
-// that fills the tables, the prompt that reads them and the page that draws
-// them, so a number can never be worked out two ways.
+// The tracker with no network in it: which platforms there are, how a pasted
+// link is read, and how every column is worked out. The edge function, the MCP
+// server and the page all import this file, so a number has one definition.
 
-export type Network = 'youtube' | 'tiktok' | 'instagram' | 'x';
-export const NETWORKS: Network[] = ['youtube', 'tiktok', 'instagram', 'x'];
-export const NETWORK_NAMES: Record<Network, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', x: 'X' };
+// ── Networks ─────────────────────────────────────────────────────────────────
+// `link` is the profile address with the handle as {h}. `bare` says whether a
+// typed @name is enough; Spotify only knows artists by id, so it needs a link.
+// `views` is whether the platform shows view counts at all.
+export const NETWORKS = {
+  youtube:     { name: 'YouTube',      link: 'youtube.com/@{h}',            bare: true,  views: true },
+  tiktok:      { name: 'TikTok',       link: 'tiktok.com/@{h}',             bare: true,  views: true },
+  instagram:   { name: 'Instagram',    link: 'instagram.com/{h}',           bare: true,  views: true },
+  x:           { name: 'X',            link: 'x.com/{h}',                   bare: true,  views: true },
+  threads:     { name: 'Threads',      link: 'threads.com/@{h}',            bare: true,  views: false },
+  facebook:    { name: 'Facebook',     link: 'facebook.com/{h}',            bare: true,  views: true },
+  linkedin:    { name: 'LinkedIn',     link: 'linkedin.com/{h}',            bare: true,  views: false },
+  twitch:      { name: 'Twitch',       link: 'twitch.tv/{h}',               bare: true,  views: true },
+  telegram:    { name: 'Telegram',     link: 't.me/{h}',                    bare: true,  views: true },
+  reddit:      { name: 'Reddit',       link: 'reddit.com/{h}',              bare: true,  views: false },
+  bluesky:     { name: 'Bluesky',      link: 'bsky.app/profile/{h}',        bare: true,  views: false },
+  pinterest:   { name: 'Pinterest',    link: 'pinterest.com/{h}',           bare: true,  views: false },
+  snapchat:    { name: 'Snapchat',     link: 'snapchat.com/add/{h}',        bare: true,  views: false },
+  spotify:     { name: 'Spotify',      link: 'open.spotify.com/artist/{h}', bare: false, views: false },
+  soundcloud:  { name: 'SoundCloud',   link: 'soundcloud.com/{h}',          bare: true,  views: false },
+  github:      { name: 'GitHub',       link: 'github.com/{h}',              bare: true,  views: false },
+  truthsocial: { name: 'Truth Social', link: 'truthsocial.com/@{h}',        bare: true,  views: false },
+} as const;
+export type Network = keyof typeof NETWORKS;
+export const NETWORK_IDS = Object.keys(NETWORKS) as Network[];
 
-// What was seen when the model watched it (see watchPost in tracker.ts).
-export interface Watched {
-  hook: string;
-  first_second: string;
-  about: string;
-  format: string;
-  face: boolean;
+export const profileUrl = (network: Network, handle: string) =>
+  `https://${(network === 'youtube' && /^UC[\w-]{22}$/.test(handle) ? 'youtube.com/channel/{h}' : NETWORKS[network].link).replace('{h}', handle)}`;
+
+// How a handle is written on screen: "in/name" is LinkedIn's address, not a name.
+export const shownHandle = (network: Network, handle: string) =>
+  network === 'spotify' ? '' : network === 'reddit' ? handle.replace(/^user\//, 'u/')
+    : network === 'linkedin' ? handle.replace(/^\w+\//, '') : `@${handle}`;
+
+const PATHS: [Network, RegExp][] = [
+  ['youtube', /youtube\.com\/(?:@|c\/|user\/|channel\/)([\w.%-]+)/i],
+  ['tiktok', /tiktok\.com\/@([\w.]+)/i],
+  ['instagram', /instagram\.com\/([\w.]+)/i],
+  ['threads', /threads\.(?:com|net)\/@([\w.]+)/i],
+  ['facebook', /facebook\.com\/profile\.php\?id=(\d+)/i],
+  ['facebook', /(?:facebook|fb)\.com\/([\w.-]+)/i],
+  ['linkedin', /linkedin\.com\/((?:in|company)\/[^/?#\s]+)/i],
+  ['twitch', /twitch\.tv\/(\w+)/i],
+  ['telegram', /(?:t|telegram)\.me\/(?:s\/)?(\w+)/i],
+  ['reddit', /reddit\.com\/((?:r|u|user)\/[\w-]+)/i],
+  ['bluesky', /bsky\.app\/profile\/([\w.-]+)/i],
+  ['pinterest', /pinterest\.[a-z.]+\/(\w+)/i],
+  ['snapchat', /snapchat\.com\/(?:add\/|@)([\w.-]+)/i],
+  ['spotify', /spotify\.com\/(?:intl-\w+\/)?artist\/(\w+)/i],
+  ['soundcloud', /soundcloud\.com\/([\w-]+)/i],
+  ['github', /github\.com\/([\w-]+)/i],
+  ['truthsocial', /truthsocial\.com\/@(\w+)/i],
+  ['x', /(?:^|\/|\.)(?:x|twitter)\.com\/@?(\w{1,15})/i],
+];
+// Addresses on these sites that are pages, not people.
+const NOT_PEOPLE = new Set(['reel', 'reels', 'p', 'tv', 'stories', 'explore', 'home', 'i', 'search', 'watch', 'shorts', 'playlist', 'hashtag', 'share', 'groups', 'pin', 'discover', 'feed', 'settings', 'login', 'joinchat']);
+// Ids where the case is part of the id.
+const keepCase = (network: Network, handle: string) => network === 'spotify' || (network === 'youtube' && /^UC/.test(handle));
+
+export interface Target { network: Network; handle: string }
+function target(network: Network, raw: string): Target | null {
+  let handle = raw.replace(/^@/, '').replace(/[/.]+$/, '');
+  if (network === 'reddit') handle = handle.replace(/^u\//i, 'user/');
+  if (!handle || NOT_PEOPLE.has(handle.toLowerCase())) return null;
+  return { network, handle: keepCase(network, handle) ? handle : handle.toLowerCase() };
 }
+export function parseLink(input: string): Target | null {
+  const s = input.trim();
+  for (const [network, re] of PATHS) {
+    const m = s.match(re)?.[1];
+    if (m) return target(network, m);
+  }
+  return null;
+}
+// A name with no site in it, once someone has said which network it is on.
+export function fromName(network: Network, name: string): Target | null {
+  const s = name.trim().replace(/^@/, '');
+  if (!NETWORKS[network].bare || !/^[\p{L}\w./-]{1,60}$/u.test(s)) return null;
+  if (network === 'linkedin' && !s.includes('/')) return target(network, `in/${s}`);
+  if (network === 'reddit' && !s.includes('/')) return target(network, `user/${s}`);
+  if (network === 'bluesky' && !s.includes('.')) return target(network, `${s}.bsky.social`);
+  return target(network, s);
+}
+
+// ── Shapes ───────────────────────────────────────────────────────────────────
+export interface Post {
+  id: string;
+  title: string;
+  url: string;
+  thumb: string | null;
+  at: string;
+  video: boolean;
+  views: number | null;       // null where the platform shows none
+  likes: number | null;
+  comments: number | null;
+}
+
+export interface Window { views: number | null; likes: number | null; comments: number | null; posts: number; best: number | null; partial: boolean }
+export interface Stats { 7: Window; 30: Window; usual: number | null; last: string | null }
+export type Period = 7 | 30;
+
+// day, followers, views gained that day
+export type Day = [string, number | null, number];
 
 export interface Account {
   id: string;
   network: Network;
   handle: string;
-  brand: string;       // whose account it is: one person can run several
   name: string | null;
   avatar: string | null;
   followers: number | null;
   problem: 'private' | 'not_found' | null;
+  stats: Stats | null;
   synced_at: string | null;
+  days: Day[];
 }
 
-export interface Post {
-  account_id: string;
-  post_id: string;
-  network: Network;
-  kind: 'short' | 'video' | 'photo' | 'text';
-  title: string;
-  url: string;
-  thumb: string | null;
-  duration: number | null;
-  published_at: string;
-  views: number | null;       // null where the platform shows none (photos on Instagram)
-  likes: number | null;
-  comments: number | null;
-  history: [string, number][]; // when the views were read, and what they were
-  watched: Watched | null;
+export interface Board {
+  id: string;
+  name: string;
+  columns: Column[];
+  sort: Column | null;      // null: the order the rows were put in
+  period: Period;
+  accounts: string[];
 }
 
-export interface Day { account_id: string; day: string; followers: number | null; views: number }
+export interface Note { id: string; text: string; url: string | null; created_at: string; updated_at: string }
 
+// ── Arithmetic ───────────────────────────────────────────────────────────────
 const DAY = 86_400_000;
-const FRESH_DAYS = 3;       // a younger post has not finished performing
-const MIN_FOR_USUAL = 5;
-const HISTORY_POINTS = 90;
-
-export const ageDays = (p: { published_at: string }, now = Date.now()) => (now - Date.parse(p.published_at)) / DAY;
-
 export function median(nums: number[]): number {
   const s = [...nums].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
-
-// What an account usually gets. Shorts and long videos live in different feeds,
-// so each kind has its own usual (X mixes everything into one); too few
-// finished posts means there is none.
-const usualKey = (p: Post) => `${p.account_id}:${p.network === 'x' ? 'post' : p.kind}`;
-export function usuals(posts: Post[], now = Date.now()): Map<string, number> {
-  const by = new Map<string, number[]>();
-  for (const p of posts) {
-    if (p.views == null || ageDays(p, now) < FRESH_DAYS) continue;
-    by.set(usualKey(p), [...(by.get(usualKey(p)) ?? []), p.views]);
-  }
-  const out = new Map<string, number>();
-  for (const [k, v] of by) if (v.length >= MIN_FOR_USUAL) out.set(k, Math.max(1, median(v)));
-  return out;
-}
-export const timesUsual = (p: Post, usual: Map<string, number>): number | null => {
-  const u = usual.get(usualKey(p));
-  return u && p.views != null ? p.views / u : null;
+const sum = (list: (number | null)[]): number | null => {
+  const known = list.filter((n): n is number => n != null);
+  return known.length ? known.reduce((a, b) => a + b, 0) : list.length ? null : 0;
 };
 
-// ── One video, every place it was posted ─────────────────────────────────────
-export interface Piece {
-  key: string;
-  title: string;
-  thumb: string | null;
-  published_at: string;
-  posts: Post[];
-  watched: Watched | null;
-  best: number | null;       // its highest multiple of usual anywhere
-}
-
-const words = (s: string) => new Set(s.toLowerCase().replace(/#\S+|https?:\S+/g, '').match(/[\p{L}\p{N}]{3,}/gu) ?? []);
-function sameWords(a: string, b: string): number {
-  const x = words(a), y = words(b);
-  if (!x.size || !y.size) return 0;
-  let n = 0;
-  for (const w of x) if (y.has(w)) n++;
-  return n / Math.min(x.size, y.size);
-}
-export const cleanTitle = (s: string) => s.replace(/#\S+|https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
-
-// Nothing ties a TikTok to the same file on YouTube, so it is worked out: the
-// same length to the second and posted around the same time, or the same words
-// where a platform gives no length (X).
-function sameVideo(a: Post, b: Post): boolean {
-  const isVideo = (p: Post) => p.kind === 'short' || p.kind === 'video';
-  if (a.network === b.network || !isVideo(a) || !isVideo(b)) return false;
-  const gap = Math.abs(Date.parse(a.published_at) - Date.parse(b.published_at));
-  if (gap > 7 * DAY) return false;
-  const alike = sameWords(a.title, b.title);
-  if (a.duration != null && b.duration != null) {
-    if (Math.abs(Math.round(a.duration) - Math.round(b.duration)) > 1) return false;
-    return gap < DAY || alike >= 0.5;
-  }
-  return alike >= 0.6 || gap < 20 * 60_000;
-}
-
-export function pieces(posts: Post[], now = Date.now()): Piece[] {
-  const usual = usuals(posts, now);
-  const sorted = [...posts].sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at));
-  // Closest in time first: two 33-second videos on one evening must not swap.
-  const pairs: { a: Post; b: Post; gap: number }[] = [];
-  for (let i = 0; i < sorted.length; i++) {
-    for (let j = i + 1; j < sorted.length; j++) {
-      const gap = Date.parse(sorted[j].published_at) - Date.parse(sorted[i].published_at);
-      if (gap > 7 * DAY) break;
-      if (sameVideo(sorted[i], sorted[j])) pairs.push({ a: sorted[i], b: sorted[j], gap });
-    }
-  }
-  pairs.sort((p, q) => p.gap - q.gap);
-  const group = new Map<Post, Set<Post>>(sorted.map(p => [p, new Set([p])]));
-  for (const { a, b } of pairs) {
-    const ga = group.get(a)!, gb = group.get(b)!;
-    if (ga === gb) continue;
-    const taken = new Set([...ga].map(p => p.network));
-    if ([...gb].some(p => taken.has(p.network))) continue;
-    for (const p of gb) { ga.add(p); group.set(p, ga); }
-  }
-  return [...new Set(group.values())].map(set => {
-    const list = [...set].sort((a, b) => NETWORKS.indexOf(a.network) - NETWORKS.indexOf(b.network));
-    const multiples = list.map(p => timesUsual(p, usual)).filter((n): n is number => n != null);
-    const watched = list.find(p => p.watched)?.watched ?? null;
+// `covers` is how far back the posts that were read go, when the platform had
+// more to give. A window reaching past it is a floor, and is shown with a plus.
+export function statsOf(posts: Post[], covers: string | null, now = Date.now()): Stats {
+  const window = (days: number): Window => {
+    const start = now - days * DAY;
+    const inside = posts.filter(p => Date.parse(p.at) >= start);
+    const views = inside.map(p => p.views).filter((n): n is number => n != null);
     return {
-      key: `${list[0].account_id}:${list[0].post_id}`,
-      title: nameOf(list, watched),
-      thumb: list.find(p => p.network === 'youtube' && p.thumb)?.thumb ?? list.find(p => p.thumb)?.thumb ?? null,
-      published_at: list.reduce((m, p) => (p.published_at < m ? p.published_at : m), list[0].published_at),
-      posts: list, watched,
-      best: multiples.length ? Math.max(...multiples) : null,
+      views: sum(inside.map(p => p.views)), likes: sum(inside.map(p => p.likes)), comments: sum(inside.map(p => p.comments)),
+      posts: inside.length, best: views.length ? Math.max(...views) : null,
+      partial: covers != null && Date.parse(covers) > start,
     };
-  }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-}
-
-// Captions are often only hashtags, or the date YouTube fills in by itself.
-const DATE_TITLE = /^\d{1,2}\.?\s+\p{L}+\s+\d{4}$/u;
-function nameOf(posts: Post[], watched: Watched | null): string {
-  const real = posts.map(p => cleanTitle(p.title)).filter(t => t && !DATE_TITLE.test(t));
-  return real.sort((a, b) => b.length - a.length)[0] ?? watched?.hook ?? (cleanTitle(posts[0].title) || 'Untitled');
-}
-
-// ── What to do next ──────────────────────────────────────────────────────────
-export interface Move {
-  kind: 'rising' | 'repost' | 'uneven';
-  piece: Piece;
-  post: Post;          // where it worked
-  times: number | null;
-  to: Network | null;  // where it is missing, or where it died
-  toPost: Post | null;
-}
-
-export function moves(accounts: Account[], posts: Post[], now = Date.now()): Move[] {
-  const usual = usuals(posts, now);
-  const open = accounts.filter(a => !a.problem);
-  const brandOf = new Map(accounts.map(a => [a.id, a.brand]));
-  const out: Move[] = [];
-  for (const piece of pieces(posts, now)) {
-    const ranked = piece.posts
-      .map(post => ({ post, times: timesUsual(post, usual) }))
-      .filter((r): r is { post: Post; times: number } => r.times != null)
-      .sort((a, b) => b.times - a.times);
-    const top = ranked[0];
-    if (!top) continue;
-    if (ageDays(top.post, now) < FRESH_DAYS && top.times >= 1.5) {
-      out.push({ kind: 'rising', piece, post: top.post, times: top.times, to: null, toPost: null });
-      continue;
-    }
-    if (ageDays(top.post, now) > 45 || top.post.kind !== 'short') continue;
-    // A tenth of the usual on one platform and a normal run on another: the
-    // video is fine, the platform never showed it.
-    const dead = ranked.find(r => r.times <= 0.1 && ageDays(r.post, now) >= FRESH_DAYS);
-    if (dead && top.times >= 0.9) {
-      out.push({ kind: 'uneven', piece, post: top.post, times: top.times, to: dead.post.network, toPost: dead.post });
-      continue;
-    }
-    const missing = open.find(a => a.brand === brandOf.get(top.post.account_id) && !piece.posts.some(p => p.network === a.network));
-    if (missing && top.times >= 1.5) {
-      out.push({ kind: 'repost', piece, post: top.post, times: top.times, to: missing.network, toPost: null });
-    }
-  }
-  const order = { rising: 0, repost: 1, uneven: 2 };
-  return out.sort((a, b) => order[a.kind] - order[b.kind] || (b.times ?? 0) - (a.times ?? 0));
-}
-
-// ── Keeping the numbers ──────────────────────────────────────────────────────
-// A new reading lands on the old row. A point is kept only when the count moved,
-// and a count that fell by half was not read, it was missing from the answer.
-export function mergePost(old: Pick<Post, 'history' | 'watched'> | undefined, fresh: Post, at: string): Post {
-  const history = old?.history ?? [];
-  const last = history[history.length - 1]?.[1] ?? null;
-  const views = last != null && (fresh.views == null || fresh.views < last / 2) ? last : fresh.views;
-  const next = views != null && views !== last ? [...history, [at, views] as [string, number]] : history;
-  return { ...fresh, views, history: next.slice(-HISTORY_POINTS), watched: old?.watched ?? null };
-}
-
-// ── Adding an account ────────────────────────────────────────────────────────
-const NOT_PEOPLE = new Set(['reel', 'reels', 'p', 'tv', 'stories', 'explore', 'home', 'i', 'search', 'watch', 'shorts', 'playlist', 'hashtag']);
-export function parseLink(input: string): { network: Network; handle: string } | null {
-  const s = input.trim();
-  const find = (network: Network, re: RegExp) => {
-    const handle = s.match(re)?.[1];
-    return handle && !NOT_PEOPLE.has(handle.toLowerCase()) ? { network, handle: handle.toLowerCase() } : null;
   };
-  return find('youtube', /youtube\.com\/(?:@|c\/|user\/)([\w.-]+)/i)
-    ?? find('tiktok', /tiktok\.com\/@([\w.]+)/i)
-    ?? find('instagram', /instagram\.com\/([\w.]+)/i)
-    ?? find('x', /(?:^|\/|\.)(?:x|twitter)\.com\/@?(\w{1,15})/i);
+  const sorted = [...posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  // The middle of the last ten finished posts: a post younger than three days
+  // is still collecting its views.
+  const done = sorted.filter(p => p.views != null && now - Date.parse(p.at) >= 3 * DAY).slice(0, 10).map(p => p.views!);
+  return { 7: window(7), 30: window(30), usual: done.length >= 3 ? median(done) : null, last: sorted[0]?.at ?? null };
+}
+
+// Views won since the last look: the growth of every post seen both times, and
+// everything a new post has. A count that fell was misread, not lost.
+export function viewsGained(before: Post[], after: Post[]): number {
+  const old = new Map(before.map(p => [p.id, p.views]));
+  const oldest = before.reduce((m, p) => (p.at < m ? p.at : m), '9');
+  return after.reduce((n, p) => {
+    if (p.views == null) return n;
+    if (old.has(p.id)) return n + Math.max(0, p.views - (old.get(p.id) ?? p.views));
+    return p.at > oldest ? n + p.views : n;   // older than anything seen: the page only reached further back
+  }, 0);
+}
+
+// ── Columns ──────────────────────────────────────────────────────────────────
+// `period`: whether the number is for the board's window (7 or 30 days).
+export const COLUMNS = {
+  followers:  { label: 'Followers',     period: false },
+  gained:     { label: 'New followers', period: true },
+  views:      { label: 'Views',         period: true },
+  gainedViews:{ label: 'New views',     period: true },
+  usual:      { label: 'Usual views',   period: false },
+  best:       { label: 'Best post',     period: true },
+  likes:      { label: 'Likes',         period: true },
+  comments:   { label: 'Comments',      period: true },
+  engagement: { label: 'Engagement',    period: true },
+  posts:      { label: 'Posts',         period: true },
+  last:       { label: 'Last post',     period: false },
+} as const;
+export type Column = keyof typeof COLUMNS;
+export const COLUMN_IDS = Object.keys(COLUMNS) as Column[];
+export const DEFAULT_COLUMNS: Column[] = ['followers', 'views', 'usual', 'likes', 'last'];
+export const cleanColumns = (list: unknown): Column[] => {
+  const ok = Array.isArray(list) ? [...new Set(list)].filter((c): c is Column => COLUMN_IDS.includes(c as Column)) : [];
+  return ok.length ? ok : DEFAULT_COLUMNS;
+};
+
+const within = (a: Account, period: Period, now: number) => {
+  const start = new Date(now - period * DAY).toISOString().slice(0, 10);
+  return a.days.filter(d => d[0] >= start);
+};
+
+// The number behind a cell, and the day it counts from where that is not the
+// whole window yet. null is "the platform does not say" or "too early".
+export function cell(a: Account, column: Column, period: Period, now = Date.now()): { value: number | null; partial?: boolean; since?: string } {
+  if (column === 'followers') return { value: a.followers };
+  if (column === 'gained' || column === 'gainedViews') {
+    const days = within(a, period, now).filter(d => column === 'gainedViews' || d[1] != null);
+    if (days.length < 2) return { value: null };
+    return column === 'gained'
+      ? { value: days[days.length - 1][1]! - days[0][1]!, since: days[0][0] }
+      : { value: NETWORKS[a.network].views ? days.slice(1).reduce((n, d) => n + d[2], 0) : null, since: days[0][0] };
+  }
+  const s = a.stats;
+  if (!s) return { value: null };
+  if (column === 'usual') return { value: s.usual };
+  if (column === 'last') return { value: s.last ? Date.parse(s.last) : null };
+  const w = s[period];
+  if (column === 'engagement') return { value: w.views ? ((w.likes ?? 0) + (w.comments ?? 0)) / w.views : null };
+  return { value: w[column], partial: w.partial && column !== 'best' };
+}
+
+export function shortNumber(n: number): string {
+  const a = Math.abs(n);
+  const cut = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1).replace(/\.0$/, ''));
+  return a >= 999_950_000 ? `${cut(n / 1e9)}B` : a >= 999_950 ? `${cut(n / 1e6)}M` : a >= 1000 ? `${cut(n / 1e3)}K` : String(Math.round(n));
+}
+export function ago(ms: number, now = Date.now()): string {
+  const h = (now - ms) / 3_600_000;
+  if (h < 1) return 'just now';
+  if (h < 24) return `${Math.floor(h)}h ago`;
+  if (h < 24 * 60) return `${Math.floor(h / 24)}d ago`;
+  return `${Math.floor(h / 24 / 30)}mo ago`;
+}
+export function cellText(a: Account, column: Column, period: Period, now = Date.now()): string {
+  const { value, partial } = cell(a, column, period, now);
+  if (value == null) return '–';
+  if (column === 'last') return ago(value, now);
+  if (column === 'engagement') return `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
+  if (column === 'gained') return `${value > 0 ? '+' : value < 0 ? '−' : ''}${shortNumber(Math.abs(value))}`;
+  return `${column === 'gainedViews' && value > 0 ? '+' : ''}${shortNumber(value)}${partial ? '+' : ''}`;
+}
+
+export function sortAccounts(list: Account[], board: Pick<Board, 'sort' | 'period'>): Account[] {
+  if (!board.sort) return list;
+  const v = (a: Account) => cell(a, board.sort!, board.period).value ?? -Infinity;
+  return [...list].sort((a, b) => v(b) - v(a));
 }

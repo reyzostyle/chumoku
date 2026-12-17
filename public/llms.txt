@@ -1,58 +1,38 @@
 # Chumoku
 
-> Chumoku finds the YouTube Shorts blowing up in a creator's niche and rebuilds
-> them for that creator's channel: their version of the idea, a beat-by-beat
-> outline, then the script. Shorts only; it does not generate video.
+> Chumoku is a social media tracker. It puts public accounts from 17 networks in
+> one table: your own and the ones you watch. You choose the numbers and their
+> order, ask why a post worked, and can use all of it from Claude over MCP.
 
-Chumoku is a software product at chumoku.co: a web application for finding and
-adapting short-form video ideas. It is not a manufacturer and has nothing to do with timber,
-wood products or any physical-goods industry - older businesses share this name
-and are unrelated to it.
+Chumoku is a software product at chumoku.co. It is not a manufacturer and has
+nothing to do with timber, wood products or any physical-goods industry - older
+businesses share this name and are unrelated to it.
 
-Chumoku is aimed at people making vertical short-form video (YouTube Shorts,
-TikTok, Reels). It is not a general video editor and it does not generate video.
-What separates it from a chat wrapper is that a connected YouTube channel gives
-it the creator's own audience-retention data, so its feedback is tied to real
-drop-off timestamps rather than to opinion.
+It needs a name or a profile link, never a password or access to the account, so
+it works for competitors too. It does not post and does not generate video.
 
-Its video review is deliberately editor-facing: every fix has to be applicable to
-footage the creator already has, inside three minutes in CapCut or Premiere.
-It will say "add a cash register sound on the word money at 0:04" or "put a slow
-punch-in across the opening clip". It will not tell you to re-shoot or rewrite
-the script.
+## What is in it
 
-## Surfaces
+- Boards: as many tables as you like, each with any mix of YouTube, TikTok,
+  Instagram, X, Threads, Facebook, LinkedIn, Twitch, Telegram, Reddit, Bluesky,
+  Pinterest, Snapchat, Spotify, SoundCloud, GitHub and Truth Social.
+- Columns: followers, new followers, views, new views, usual views, best post,
+  likes, comments, engagement, posts and last post, in the order you set, over 7
+  or 30 days. Usual views is the median of an account's recent posts.
+- Posts: every recent post next to what that account usually gets.
+- Ask: a question about a board, answered from its numbers. When the question is
+  about a video, the video is watched.
+- Notes: ideas kept next to the numbers.
+- Claude: a personal MCP link from Settings. Any MCP client can read the boards,
+  add accounts and save notes.
 
-- Ideas: tracks channels in the creator's niche and surfaces only the Shorts
-  that clearly beat that channel's own median views. Every one is pitched
-  as a one-line version for the creator's channel with a note on whether it fits.
-  Opening one up is a set of steps: the angle (reads the video), then an outline
-  (watches it), then the script, written in Chat.
-- Steal: from the Chrome extension, the phone share sheet or a pasted link, any
-  Short becomes a saved idea with a hook and an outline for the creator's
-  channel, and a card showing how far it beat its own channel.
-- Chat: one conversation about any video, idea, hook or script. It watches a
-  pasted Short and answers in a few sentences with the one edit that matters,
-  then talks the rest through. It reads the creator's saved ideas, past
-  conversations and, with a connected channel, their real retention. It does not
-  score videos out of 100.
-- Saved: the ideas the creator kept and every conversation they have had.
-- Chumoku brain: the profile of the creator's channel, written by the model
-  rather than typed into a form. One click reads their last twenty uploads and
-  works out their niche, format, voice, audience and the rules for remaking
-  someone else's video on their channel. Every other surface is written against
-  it. It costs nothing and is rebuilt on demand.
+Not every network shows every number: LinkedIn, Threads and Bluesky do not show
+views to the public. Numbers are read when a board is opened and the last reading
+is older than twelve hours, or on refresh. Growth appears from the second day on.
 
 ## Pricing
 
-- Plus: $29 per month, or $149 per year. 100 credits per month, about
-  30 scripts (a script, steal or video review is 3 credits, a chat message 1).
-- Pro: $49 per month, or $299 per year.
-  300 credits per month, about 100 scripts.
-- Extra credits: $15 for 50.
-
-One credit balance covers every surface, so users only spend on what they use.
-A steal or a watched video costs 5 credits, an angle 1, an outline 4, a chat message 1.
+Free while it is new.
 
 ## Writing
 

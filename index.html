@@ -9,8 +9,6 @@
          new one was live. BUMP THIS NUMBER whenever public/favicon.png
          changes, or the change is invisible everywhere it matters. -->
     <link rel="icon" type="image/png" href="/favicon.png?v=6" />
-    <!-- Installable on Android so Chumoku shows up in the YouTube app's share
-         sheet: share a Short, pick Analyze or Steal. See share_target. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="theme-color" content="#0a0a0a" />
@@ -18,10 +16,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <title>Chumoku - Steal viral ideas for your Shorts, TikToks and Reels</title>
-    <meta name="description" content="Chumoku finds the Shorts, TikToks and Reels blowing up in your niche and turns each one into your idea, outline and script. Never wonder what to post next." />
-    <meta property="og:title" content="Chumoku - Steal viral ideas for your Shorts, TikToks and Reels" />
-    <meta property="og:description" content="Chumoku finds the Shorts, TikToks and Reels blowing up in your niche and turns each one into your idea, outline and script. Never wonder what to post next." />
+    <title>Chumoku - Every social account in one table</title>
+    <meta name="description" content="Track followers, views and posts across 17 social networks in one table, your accounts and the ones you watch. Ask why a post worked. Works inside Claude." />
+    <meta property="og:title" content="Chumoku - Every social account in one table" />
+    <meta property="og:description" content="Track followers, views and posts across 17 social networks in one table, your accounts and the ones you watch. Ask why a post worked. Works inside Claude." />
     <link rel="canonical" href="https://chumoku.co/" />
     <link rel="alternate" type="application/rss+xml" title="Chumoku blog" href="https://chumoku.co/rss.xml" />
     <meta property="og:url" content="https://chumoku.co/" />
@@ -31,8 +29,8 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:image" content="https://chumoku.co/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Chumoku - Steal viral ideas for your Shorts, TikToks and Reels" />
-    <meta name="twitter:description" content="Chumoku finds the Shorts, TikToks and Reels blowing up in your niche and turns each one into your idea, outline and script. Never wonder what to post next." />
+    <meta name="twitter:title" content="Chumoku - Every social account in one table" />
+    <meta name="twitter:description" content="Track followers, views and posts across 17 social networks in one table, your accounts and the ones you watch. Ask why a post worked. Works inside Claude." />
 
     <!-- Microsoft Clarity. Loads once here rather than from a component: this
          is a single-page app, so the tag survives every client-side route
@@ -64,9 +62,8 @@
     <!-- Structured data. This is what answer engines and search results read
          directly, without running any JavaScript - and since this app renders
          its whole page client-side, for a crawler that doesn't execute JS this
-         is the ONLY description of the product it ever sees. Keep the prices
-         in sync with UpgradePage.tsx and the questions with the faqs array in
-         LandingPage.tsx; stale structured data is worse than none.
+         is the ONLY description of the product it ever sees. Keep it true
+         to the product; stale structured data is worse than none.
 
          It is a @graph rather than a lone SoftwareApplication because the
          problem this has to solve is not "describe the app", it is WHICH
@@ -93,14 +90,13 @@
       "@id": "https://chumoku.co/#organization",
       "name": "Chumoku",
       "url": "https://chumoku.co/",
-      "description": "Chumoku is a software company. It makes a web application that analyses short-form video - YouTube Shorts, TikToks and Reels - for the people who make it.",
-      "disambiguatingDescription": "Chumoku is a software product for short-form video creators, published at chumoku.co. It is not a manufacturer, a timber or wood products business, or any company in a physical-goods industry, and it is unrelated to older businesses sharing this name.",
+      "description": "Chumoku is a software company. It makes a web application that tracks public social media accounts across networks in one table.",
+      "disambiguatingDescription": "Chumoku is a social media tracker for creators and small teams, published at chumoku.co. It is not a manufacturer, a timber or wood products business, or any company in a physical-goods industry, and it is unrelated to older businesses sharing this name.",
       "knowsAbout": [
+        "social media analytics",
+        "competitor tracking",
         "short-form video",
-        "YouTube Shorts",
-        "audience retention",
-        "video hooks",
-        "content strategy for creators"
+        "Model Context Protocol"
       ],
       "logo": {
         "@type": "ImageObject",
@@ -128,80 +124,19 @@
   "publisher": { "@id": "https://chumoku.co/#organization" },
   "name": "Chumoku",
   "url": "https://chumoku.co/",
-  "applicationCategory": "MultimediaApplication",
-  "applicationSubCategory": "Short-form video workflow",
+  "applicationCategory": "BusinessApplication",
+  "applicationSubCategory": "Social media tracker",
   "operatingSystem": "Web browser",
-  "description": "Workflow automation for YouTube Shorts creators. Chumoku finds ideas that already worked in the creator's niche, rebuilds a Short's format as an outline for their channel, writes the script, and reviews a finished video against the creator's real YouTube numbers. A chat that reads the creator's own ideas, projects and stats does all of it in one place, and a Chrome extension puts Analyze and Steal on every Short. Shorts only; it does not generate video.",
+  "description": "A social media tracker. Chumoku puts public accounts from 17 networks in one table: the person's own and the ones they watch. They choose the accounts, the numbers and their order, open any account's posts next to its usual views, ask a question about the board, keep notes, and read all of it from Claude over MCP. It does not need passwords or access to the accounts, does not post and does not generate video.",
   "featureList": [
-    "Chat: one conversation that reads the creator's saved ideas, projects, past answers and YouTube numbers, writes scripts and hooks, and scores the ones they paste",
-    "Steal: turns any Short into an outline for the creator's own channel, from the app or from a Chrome extension button on YouTube",
-    "Analyze: send a link, a hook or a script and talk it through in one conversation until you know what to change",
-    "Projects: keep each conversation, the reference video and the ideas off it in one place",
-    "Analytics: your own YouTube numbers, and the retention curve of the videos you have run through it",
-    "Competitors: tracks rival channels and surfaces only Shorts that beat that channel's own median views per day"
+    "Boards: tables of accounts from YouTube, TikTok, Instagram, X, Threads, Facebook, LinkedIn, Twitch, Telegram, Reddit, Bluesky, Pinterest, Snapchat, Spotify, SoundCloud, GitHub and Truth Social",
+    "Columns: followers, views, usual views, best post, likes, comments, engagement, posts, growth and last post, in any order",
+    "Posts: every recent post compared with what that account usually gets",
+    "Ask: questions about a board, answered from its numbers, with the video watched when the question needs it",
+    "Notes: ideas kept next to the numbers",
+    "Claude: a personal MCP link that reads boards, adds accounts and saves notes"
   ],
-  "offers": [
-    {
-      "@type": "Offer",
-      "name": "Plus monthly",
-      "price": "29.00",
-      "priceCurrency": "USD",
-      "category": "subscription",
-      "priceSpecification": {
-        "@type": "UnitPriceSpecification",
-        "price": "29.00",
-        "priceCurrency": "USD",
-        "billingDuration": 1,
-        "billingIncrement": 1,
-        "unitCode": "MON"
-      }
-    },
-    {
-      "@type": "Offer",
-      "name": "Plus yearly",
-      "price": "149.00",
-      "priceCurrency": "USD",
-      "category": "subscription",
-      "priceSpecification": {
-        "@type": "UnitPriceSpecification",
-        "price": "149.00",
-        "priceCurrency": "USD",
-        "billingDuration": 1,
-        "billingIncrement": 1,
-        "unitCode": "ANN"
-      }
-    },
-    {
-      "@type": "Offer",
-      "name": "Pro monthly",
-      "price": "49.00",
-      "priceCurrency": "USD",
-      "category": "subscription",
-      "priceSpecification": {
-        "@type": "UnitPriceSpecification",
-        "price": "49.00",
-        "priceCurrency": "USD",
-        "billingDuration": 1,
-        "billingIncrement": 1,
-        "unitCode": "MON"
-      }
-    },
-    {
-      "@type": "Offer",
-      "name": "Pro yearly",
-      "price": "299.00",
-      "priceCurrency": "USD",
-      "category": "subscription",
-      "priceSpecification": {
-        "@type": "UnitPriceSpecification",
-        "price": "299.00",
-        "priceCurrency": "USD",
-        "billingDuration": 1,
-        "billingIncrement": 1,
-        "unitCode": "ANN"
-      }
-    }
-  ],
+  "offers": [{ "@type": "Offer", "price": "0", "priceCurrency": "USD" }],
   "isAccessibleForFree": true
     }
   ]
