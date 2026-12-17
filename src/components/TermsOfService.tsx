@@ -1,5 +1,6 @@
+import { PLANS } from '../lib/tracker';
 import { ArrowLeftOutlineIcon as ArrowLeft } from '@solar-icons/react';
-import { SUPPORT_EMAIL } from '../lib/brand';
+import { SUPPORT_EMAIL, SELLING } from '../lib/brand';
 
 const UPDATED = 'December 17, 2026';
 
@@ -81,20 +82,21 @@ export function TermsOfService() {
 
           <Section title="6. Payments and subscriptions">
             <p>
-              The tracker is currently free, within daily limits. Paid plans, where offered, are billed
+              {SELLING ? 'The free plan has the limits shown on the site.' : 'The tracker is currently free, within usage limits.'} Paid plans, where offered, are billed
               through Stripe. Subscriptions renew automatically until cancelled. Fees
               are non-refundable except where required by law. We may change pricing with reasonable notice;
               changes apply to subsequent billing periods.
             </p>
-            <p className="mt-3">
-              Plans marketed as unlimited are subject to a fair-use allowance of approximately 100 uses per
-              category per billing month (video analyses, hook checks, and script checks are each tracked
-              separately), which resets at the start of each billing month. The large majority of users never
-              approach this allowance. We may change these allowances and factors at any time. If you reach
-              the allowance and have a genuine need for more, contact us and we will work with you on a
-              custom plan. We may slow, suspend, queue, or decline further processing for usage that exceeds
-              the fair-use allowance or that we reasonably determine to be abusive, fraudulent, or automated.
+            {SELLING && (
+            <p className="mt-3" id="fair-use">
+              <span className="text-white">Fair use.</span> The Unlimited plan is unlimited within fair use, which
+              is {PLANS.unlimited.accounts} tracked accounts, {PLANS.unlimited.messages} chat messages a month
+              and {PLANS.unlimited.reads} account updates a day. Watched videos have their own limit,{' '}
+              {PLANS.unlimited.videos} a month, shown with the plan. Almost nobody gets near these numbers. If
+              you do and need more, write to us and we will work it out. Monthly allowances start again on the
+              first day of each month. We may slow or stop usage that is automated, resold or abusive.
             </p>
+            )}
           </Section>
 
           <Section title="7. Intellectual property">

@@ -3,11 +3,11 @@ import {
   AltArrowDownOutlineIcon as ChevronDown, AltArrowRightOutlineIcon as ChevronRight, CloseCircleOutlineIcon as X,
   HamburgerMenuOutlineIcon as Menu, LetterOutlineIcon as Mail,
 } from '@solar-icons/react';
-import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
+import { DISCORD_URL, SELLING, SUPPORT_EMAIL } from '../lib/brand';
 import { CARD, drawRecap } from '../lib/cards';
 import { DEMO_ACCOUNTS, DEMO_ANSWER, DEMO_DATE, DEMO_QUESTION } from '../lib/demo';
 import { FAQS } from '../lib/faq';
-import { NETWORKS, NETWORK_IDS, type Board } from '../lib/tracker';
+import { NETWORKS, NETWORK_IDS, PLANS, type Board } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
 import { Prose } from './Prose';
 import { AuthModal } from './AuthModal';
@@ -15,6 +15,7 @@ import { BoardTable } from './BoardView';
 import { Claude, Codex } from './BrandIcons';
 import { NetworkIcon } from './NetworkIcon';
 import { Seg } from './Page';
+import { Plans } from './Plans';
 import { Medal } from './Share';
 
 // One column and one gutter, the same pair the app uses.
@@ -28,7 +29,7 @@ const SOCIALS = [
   { label: 'Instagram', href: 'https://www.instagram.com/chumokuhq/' },
   { label: 'TikTok', href: 'https://www.tiktok.com/@chumokuhq' },
 ];
-const navLinks = [{ label: 'Chat', id: 'chat' }, { label: 'Share', id: 'share' }, { label: 'Claude and Codex', id: 'claude' }, { label: 'FAQ', id: 'faq' }];
+const navLinks = [{ label: 'Chat', id: 'chat' }, { label: 'Share', id: 'share' }, { label: 'Claude and Codex', id: 'claude' }, ...(SELLING ? [{ label: 'Pricing', id: 'pricing' }] : []), { label: 'FAQ', id: 'faq' }];
 
 export function LandingPage() {
   const [authModal, setAuthModal] = useState<null | 'login' | 'signup'>(null);
@@ -144,7 +145,7 @@ export function LandingPage() {
             />
             <button type="submit" className="!w-auto px-5 text-[14px] font-medium">Track</button>
           </form>
-          <p className="animate-fade-in-up delay-100 text-[13px] text-center mt-3" style={{ color: 'var(--text-muted)' }}>Free while it is new</p>
+          <p className="animate-fade-in-up delay-100 text-[13px] text-center mt-3" style={{ color: 'var(--text-muted)' }}>{SELLING ? 'Free for 3 accounts' : 'Free while it is new'}</p>
 
           <div className="animate-fade-in-up delay-200 mt-12 sm:mt-16"><LiveBoard onOpen={() => setAuthModal('signup')} /></div>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-4 mt-10" style={{ color: 'var(--text-faint)' }}>
@@ -194,6 +195,13 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        {SELLING && (
+          <section id="pricing" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>
+            <h2 className="display mb-8 sm:mb-10">Pricing</h2>
+            <Plans action={n => (n === 'free' ? 'Start free' : `Get ${PLANS[n].label}`)} onPick={() => setAuthModal('signup')} />
+          </section>
+        )}
 
         {/* ── FAQ ──────────────────────────────────────────────────────────── */}
         <section id="faq" className={`${SECTION} pb-16 sm:pb-24 scroll-mt-20`}>

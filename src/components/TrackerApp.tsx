@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddCircleOutlineIcon as Plus, ChatRoundLineOutlineIcon as Chat, CloseCircleOutlineIcon as Close, SettingsOutlineIcon as Settings, Widget5OutlineIcon as Boards, WidgetOutlineIcon as Mark } from '@solar-icons/react';
-import { NETWORKS, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
+import { NETWORKS, PLANS, tracker, type Account, type Board, type Exchange, type Post, type Target, type TrackerState } from '../lib/tracker';
 import { AccountSheet } from './AccountSheet';
 import { BoardView, cardName, type BoardActions } from './BoardView';
 import { ChatView } from './ChatView';
@@ -49,7 +49,7 @@ export function TrackerApp() {
   const paid = useRef(new URLSearchParams(window.location.search).has('checkout') ? 6 : 0);
   useEffect(() => {
     if (!data || !paid.current) return;
-    if (data.plan.name === 'pro') { paid.current = 0; window.history.replaceState(null, '', `/${window.location.hash}`); setToast('You have Pro'); return; }
+    if (data.plan.name !== 'free') { paid.current = 0; window.history.replaceState(null, '', `/${window.location.hash}`); setToast(`You have ${PLANS[data.plan.name].label}`); return; }
     const t = setTimeout(() => { paid.current--; load(); }, 2000);
     return () => clearTimeout(t);
   }, [data, load]);

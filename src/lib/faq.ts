@@ -1,6 +1,11 @@
 // The FAQ, in one place: the section a person opens on the landing page, and
 // the FAQPage JSON-LD the build writes into the head, which is what an answer
 // engine quotes. The first sentence of each answer is the whole answer.
+import { SELLING } from './brand';
+import { PLANS } from './tracker';
+
+const { free, pro, unlimited } = PLANS;
+
 export const FAQS: { q: string; a: string }[] = [
   {
     q: 'What does Chumoku do?',
@@ -28,6 +33,8 @@ export const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'What does it cost?',
-    a: 'Nothing right now.',
+    a: SELLING
+      ? `Nothing for ${free.accounts} accounts, with Claude and Codex included. ${pro.label} is $${pro.price} a month for ${pro.accounts} accounts and chat, and ${unlimited.label} is $${unlimited.price} a month for as many accounts and messages as you need, within fair use.`
+      : 'Nothing right now.',
   },
 ];

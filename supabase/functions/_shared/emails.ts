@@ -321,15 +321,17 @@ export function renderStep(step: number, ctx: EmailCtx): RenderedEmail | null {
 // _shared/apple.ts). What they bought in numbers, when it comes back, and how
 // to stop it, in the same voice as the drip.
 export function subscribed(opts: { appUrl: string; plan: 'pro' | 'agency'; store: 'stripe' | 'apple' }): RenderedEmail {
-  // The site sells one plan now; the copy below it is the iPhone app's.
+  // The site's plans; the copy below this is the iPhone app's.
   if (opts.store === 'stripe') {
-    const has = `${PLANS.pro.accounts} accounts, ${PLANS.pro.messages} messages a month, and claude and codex.`;
+    const { label, accounts, messages, videos } = PLANS[opts.plan === 'agency' ? 'unlimited' : 'pro'];
+    const name = label.toLowerCase();
+    const has = name === 'unlimited' ? `unlimited accounts and messages, and ${videos} watched videos a month.` : `${accounts} accounts, ${messages} messages and ${videos} watched videos a month.`;
     return {
-      subject: "you're on pro",
-      text: `you're on pro.\n\n${has}\n\nthe link for claude and codex is in settings. you can cancel there any time too.\n\nopen chumoku: ${opts.appUrl}`,
+      subject: `you're on ${name}`,
+      text: `you're on ${name}.\n\n${has}\n\nthe link for claude and codex is in settings. you can cancel there any time too.\n\nopen chumoku: ${opts.appUrl}`,
       html: layout({
         preheader: has,
-        body: mascot('excited') + h("you're on pro.") + p(strong(has)) + p('the link for claude and codex is in settings. you can cancel there any time too.'),
+        body: mascot('excited') + h(`you're on ${name}.`) + p(strong(has)) + p('the link for claude and codex is in settings. you can cancel there any time too.'),
         ctaLabel: 'open chumoku',
         ctaUrl: opts.appUrl,
         footer: "you're getting this because you subscribed to chumoku.",

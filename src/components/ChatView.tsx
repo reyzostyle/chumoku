@@ -21,7 +21,7 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
   }, [chat.length, asking, failed]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   const send = (q: string) => { if (q.trim() && !asking) { onAsk(q.trim()); setText(''); } };
-  const left = Math.max(0, PLANS[plan.name].messages - plan.messages);
+  const most = PLANS[plan.name].messages, left = Math.max(0, most - plan.messages);
 
   return (
     <Page className="chat">
@@ -33,12 +33,15 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
         {chat.map(x => <div key={x.id} className="mb-10"><p className="said">{x.q}</p><Prose text={x.a} /></div>)}
         {failed && !asking && <div className="mb-10"><p className="said">{failed.q}</p><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>{failed.why}</p></div>}
         {asking && <div className="mb-10"><p className="said">{asking}</p><p className="text-working text-[15px]">Looking through your posts</p></div>}
-        {!chat.length && !asking && !failed && (
+        {!most && !asking && (
+          <div className="flex flex-wrap items-center gap-4"><p className="text-[15px]" style={{ color: 'var(--text-muted)' }}>Chat comes with a paid plan.</p><Button variant="primary" size="sm" onClick={() => { window.location.hash = '#/settings'; }}>See plans</Button></div>
+        )}
+        {most > 0 && !chat.length && !asking && !failed && (
           <div className="flex flex-wrap gap-2">{STARTERS.map(s => <button key={s} type="button" className="chip net" onClick={() => send(s)}>{s}</button>)}</div>
         )}
         <div ref={end} className="chat-end" />
       </div>
-      <div className="chat-bar">
+      {most > 0 && <div className="chat-bar">
         <form className="ask" onSubmit={e => { e.preventDefault(); send(text); }}>
           <textarea
             rows={1} value={text} placeholder="Ask about your accounts" aria-label="Ask about your accounts"
@@ -47,8 +50,8 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
           />
           <button type="submit" aria-label="Send" disabled={!text.trim() || !!asking}><Send className="w-4 h-4" /></button>
         </form>
-        {left <= 20 && <p className="text-[12px] text-center mt-2" style={{ color: 'var(--text-faint)' }}>{left === 1 ? '1 message' : `${left} messages`} left this month</p>}
-      </div>
+        {left <= 20 && left < most && <p className="text-[12px] text-center mt-2" style={{ color: 'var(--text-faint)' }}>{left === 1 ? '1 message' : `${left} messages`} left this month</p>}
+      </div>}
     </Page>
   );
 }

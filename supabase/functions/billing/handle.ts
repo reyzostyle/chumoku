@@ -1,14 +1,29 @@
 // deno-lint-ignore-file no-explicit-any
 import { corsHeaders } from '../_shared/http.ts';
-import { PRICE } from '../_shared/tracker-core.ts';
+import { PLANS, planOf } from '../_shared/tracker-core.ts';
 
-// Subscribing, and stopping. The price is written into the checkout itself, so
-// the number on the page and the number charged are the same constant. Who has
-// paid is recorded by stripe-webhook.
+// Subscribing, moving between the two plans, and stopping. The prices come from
+// PLANS, so the number on the page and the number charged are the same constant.
+// Who has paid is recorded by stripe-webhook.
 
 const CORS = corsHeaders({ methods: 'POST, OPTIONS' });
 const SITE = 'https://chumoku.co';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+type Paid = 'pro' | 'unlimited';
+const STORED = { pro: 'pro', unlimited: 'agency' };      // what user_tokens.plan calls them
+
+// Made in Stripe the first time it is needed. A new amount is a new key, so
+// people who already pay keep the price they agreed to.
+async function priceFor(stripe: any, plan: Paid): Promise<string> {
+  const { label, price } = PLANS[plan];
+  const key = `tracker_${plan}_${price}`;
+  const { data } = await stripe.prices.list({ lookup_keys: [key], active: true, limit: 1 });
+  return data[0]?.id ?? (await stripe.prices.create({
+    currency: 'usd', unit_amount: price * 100, recurring: { interval: 'month' }, lookup_key: key,
+    metadata: { plan: STORED[plan] }, product_data: { name: `Chumoku ${label}` },
+  }, { idempotencyKey: key })).id;
+}
 
 export async function handle(req: Request, db: any, stripe: any): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 200, headers: CORS });
@@ -16,20 +31,25 @@ export async function handle(req: Request, db: any, stripe: any): Promise<Respon
     const token = req.headers.get('Authorization')?.replace('Bearer ', '');
     const { data: { user } } = token ? await db.auth.getUser(token) : { data: { user: null } };
     if (!user) return json({ error: 'Sign in again.' }, 401);
-    const { action } = await req.json().catch(() => ({}));
+    const { action, plan } = await req.json().catch(() => ({}));
     const { data: row, error } = await db.from('user_tokens').select('plan, stripe_customer_id, stripe_subscription_id').eq('user_id', user.id).maybeSingle();
     if (error) throw error;
+    const has = planOf(row?.plan), id = row?.stripe_subscription_id;
     const state = (s: any) => json({ until: new Date(s.current_period_end * 1000).toISOString(), ending: !!s.cancel_at_period_end });
 
-    if (action === 'checkout') {
+    if (action === 'checkout' || action === 'switch') {
       if (Deno.env.get('BILLING') !== 'on') return json({ error: 'Nothing to pay for yet. It is all free right now.' }, 400);
-      if (row && row.plan !== 'free') return json({ error: 'You already have Pro.' }, 400);
+      if (plan !== 'pro' && plan !== 'unlimited') return json({ error: 'Pick a plan.' }, 400);
+      if (has === plan) return json({ error: `You already have ${PLANS[plan as Paid].label}.` }, 400);
+    }
+    if (action === 'checkout') {
+      if (has !== 'free') return json({ error: 'This account already has a plan. Reload the page.' }, 400);
       // A customer made under an old key is gone; starting without one is fine.
       const known = row?.stripe_customer_id ? await stripe.customers.retrieve(row.stripe_customer_id).catch(() => null) : null;
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
         ...(known && !known.deleted ? { customer: known.id } : { customer_email: user.email }),
-        line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: PRICE * 100, recurring: { interval: 'month' }, product_data: { name: 'Chumoku Pro' } } }],
+        line_items: [{ quantity: 1, price: await priceFor(stripe, plan) }],
         allow_promotion_codes: true,
         metadata: { userId: user.id },
         success_url: `${SITE}/?checkout=success#/settings`, cancel_url: `${SITE}/#/settings`,
@@ -37,13 +57,26 @@ export async function handle(req: Request, db: any, stripe: any): Promise<Respon
       return json({ url: session.url });
     }
 
-    if (!row?.stripe_subscription_id) return json(action === 'status' ? {} : { error: 'There is no subscription to change.' }, action === 'status' ? 200 : 400);
-    if (action === 'status') return state(await stripe.subscriptions.retrieve(row.stripe_subscription_id));
+    if (!id) return action === 'status' ? json({}) : json({ error: 'This plan was not bought here, so it cannot be changed here.' }, 400);
+    if (action === 'status') return state(await stripe.subscriptions.retrieve(id));
     // It runs to the end of what was paid for, and can be taken back until then.
-    if (action === 'cancel' || action === 'resume') return state(await stripe.subscriptions.update(row.stripe_subscription_id, { cancel_at_period_end: action === 'cancel' }));
+    if (action === 'cancel' || action === 'resume') return state(await stripe.subscriptions.update(id, { cancel_at_period_end: action === 'cancel' }));
+    if (action === 'switch') {
+      const now = await stripe.subscriptions.retrieve(id);
+      // Going up is charged at once, less what is left of the old plan; if the
+      // card says no, nothing changes. Going down leaves a credit for next month.
+      const up = PLANS[plan as Paid].price > PLANS[has].price;
+      const next = await stripe.subscriptions.update(id, {
+        items: [{ id: now.items.data[0].id, price: await priceFor(stripe, plan) }], cancel_at_period_end: false,
+        proration_behavior: up ? 'always_invoice' : 'create_prorations', payment_behavior: 'error_if_incomplete',
+      });
+      const { error: no } = await db.from('user_tokens').update({ plan: STORED[plan as Paid] }).eq('user_id', user.id);
+      if (no) throw no;
+      return state(next);
+    }
     return json({ error: 'Unknown action' }, 400);
   } catch (e) {
     console.error('[billing]', e);
-    return json({ error: '' }, 500);
+    return (e as any)?.type === 'StripeCardError' ? json({ error: 'The card was declined, so nothing changed.' }, 402) : json({ error: '' }, 500);
   }
 }

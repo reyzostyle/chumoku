@@ -11,6 +11,9 @@ export const SITE_URL = 'https://chumoku.co';
 // naming the site.
 export const SITE_HOST = 'chumoku.co';
 export const SUPPORT_EMAIL = 'support@chumoku.co';
+// Whether the site shows prices. The server sells only when its BILLING secret
+// is on, so the two are switched together.
+export const SELLING = false;
 export const DISCORD_URL = 'https://discord.com/invite/N8S6C95Ry2';
 
 // Browser storage outlives a deploy, so a renamed key is a user who lost

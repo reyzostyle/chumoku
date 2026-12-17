@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CloseCircleOutlineIcon as X, RefreshOutlineIcon as Loader2 } from '@solar-icons/react';
+import { SELLING } from '../lib/brand';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { forgetLastEmail, readLastEmail } from '../lib/user';
@@ -107,7 +108,7 @@ export function AuthModal({ initialMode, onClose, context }: {
             {emailSent ? 'Almost there' : mode === 'forgot' ? 'Reset password' : mode === 'login' ? 'Welcome back' : (context?.title ?? 'Create your account')}
           </p>
           <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-            {emailSent ? 'Confirm your email to activate your account.' : mode === 'forgot' ? "We'll send you a reset link." : mode === 'login' ? 'Sign in to your Chumoku account.' : (context?.sub ?? 'Free while it is new.')}
+            {emailSent ? 'Confirm your email to activate your account.' : mode === 'forgot' ? "We'll send you a reset link." : mode === 'login' ? 'Sign in to your Chumoku account.' : (context?.sub ?? (SELLING ? 'Free for 3 accounts.' : 'Free while it is new.'))}
           </p>
         </div>
 

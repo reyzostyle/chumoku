@@ -24,6 +24,16 @@ const TOOLS = [
   tool('untrack_account', 'Stop tracking', 'Take an account off a table.', { account: text('The account\'s link or @handle'), table: TABLE }, ['account'], { readOnlyHint: false, destructiveHint: true }),
 ];
 
+// Six at a time; answers with how many failed.
+async function readAll(api: ReturnType<typeof trackerApi>, ids: string[], force = false): Promise<number> {
+  const queue = [...ids];
+  let failed = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let id = queue.shift(); id; id = queue.shift()) await api.read(id, force).catch(() => { failed++; });
+  }));
+  return failed;
+}
+
 // deno-lint-ignore no-explicit-any
 async function use(api: ReturnType<typeof trackerApi>, name: string, a: any): Promise<string> {
   const pick = (list: Board[], wanted: unknown) => {
@@ -63,16 +73,19 @@ async function use(api: ReturnType<typeof trackerApi>, name: string, a: any): Pr
     case 'watch_video': return await api.watchPost((await find(a.account)).id, String(a.post ?? '').trim());
     case 'refresh': {
       const b = await named(a.table);
-      const done = await Promise.allSettled(b.accounts.map(id => api.read(id, true)));
-      const failed = done.filter(d => d.status === 'rejected').length;
-      return `${table(b, await api.accountsOf(b))}${failed ? `\n\n${failed} could not be read right now and show older numbers.` : ''}`;
+      // As many as fit in one answer's time, the oldest numbers first.
+      const on = (await api.accountsOf(b)).sort((x, y) => Date.parse(x.synced_at ?? '1970-01-01') - Date.parse(y.synced_at ?? '1970-01-01'));
+      const now = on.slice(0, 30);
+      const failed = await readAll(api, now.map(x => x.id), true);
+      return [table(b, await api.accountsOf(b)), failed && `${failed} could not be read right now and show older numbers.`,
+        on.length > now.length && `The ${now.length} with the oldest numbers were read. ${on.length - now.length} more can be read with another refresh.`].filter(Boolean).join('\n\n');
     }
     case 'track_accounts': {
       const targets = targetsFrom(String(a.links ?? ''));
       if (!targets.length) throw new Refusal('No profile links in that. Each one should look like tiktok.com/@name.');
       const b = pick(await api.boards(), a.table) ?? await api.newBoard(a.table || 'My accounts');
       const added = await api.add(b.id, targets);
-      await Promise.allSettled(added.map(x => api.read(x.id)));
+      await readAll(api, added.slice(0, 30).map(x => x.id));
       return table(await api.board(b.id), await api.accountsOf(await api.board(b.id)));
     }
     case 'untrack_account': {
@@ -102,7 +115,6 @@ export async function handle(req: Request, db: any, run: Run): Promise<Response>
   if (!owner) return rpc({ error: { code: -32001, message: 'This link no longer works. Make a new one in Chumoku settings.' } }, 403);
 
   const api = trackerApi(db, owner.user_id, run);
-  if ((await api.plan()).name === 'free') return rpc({ error: { code: -32002, message: 'Claude and Codex come with Chumoku Pro. It is in Settings on chumoku.co.' } }, 403);
 
   if (m.id === undefined) return reply(null, 202);   // a notification wants no answer
   switch (m.method) {

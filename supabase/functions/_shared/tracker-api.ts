@@ -4,7 +4,7 @@ import { callLLMWithTools } from './llm.ts';
 import { handOver } from './social.ts';
 import { readAccount, tiktokFile, type Run } from './tracker.ts';
 import {
-  COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, profileUrl, score, shownHandle, shortNumber, signed, sortAccounts, statsOf, viewsGained,
+  COLUMNS, COLUMN_IDS, DEFAULT_COLUMNS, NETWORKS, PLANS, cellText, cleanColumns, eventsOf, gain, parseLink, planOf, profileUrl, score, shown, shownHandle, shortNumber, signed, sortAccounts, statsOf, totals, viewsGained,
   type Account, type Board, type Day, type Exchange, type Plan, type Post, type Target, type TrackerEvent,
 } from './tracker-core.ts';
 
@@ -15,11 +15,14 @@ import {
 // someone opens a board it is on, and only if the last reading is old.
 
 export const MODEL = 'gemini-4-hydrogen';
-const BOARDS = 20;
+const BOARDS = 50;
 const READS_PER_DAY = 2500;              // over everyone: what the whole product may spend on reading
 const STALE_MS = 12 * 3_600_000;         // opening a board
 const FORCED_MS = 10 * 60_000;           // pressing Refresh
 const DAY_MS = 86_400_000;
+const FEW = 6;                           // up to this many accounts the chat sees every post at once
+const MANY = 50;                         // above this many, a shorter line for each
+const OPEN = 10;                         // accounts it may open for one answer beyond that
 
 export class Refusal extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 
@@ -31,18 +34,26 @@ const name = (v: unknown, fallback: string) => String(v ?? '').replace(/\s+/g, '
 const month = () => `${new Date().toISOString().slice(0, 7)}-01`;
 const today = () => new Date().toISOString().slice(0, 10);
 
-// Selling is off until this is set: until then everyone has the whole plan.
-const billing = () => Deno.env.get('BILLING') === 'on';
+// Selling is off until this is set: until then everyone has Pro.
+const selling = () => Deno.env.get('BILLING') === 'on';
 
 const ACCOUNT = 'id, network, handle, name, avatar, followers, problem, stats, synced_at';
+
+// The database answers with a thousand rows at most, and a month of days for
+// many accounts is more than that.
+const inParts = async <T>(ids: string[], get: (some: string[]) => PromiseLike<{ data: any; error: any }>): Promise<T[]> => {
+  const parts = [];
+  for (let i = 0; i < ids.length; i += 25) parts.push(get(ids.slice(i, i + 25)));
+  return (await Promise.all(parts)).flatMap(p => must(p) as T[]);
+};
 
 export function trackerApi(db: any, userId: string, run: Run) {
   // ── Loading ────────────────────────────────────────────────────────────────
   async function withDays(rows: Omit<Account, 'days'>[]): Promise<Account[]> {
     if (!rows.length) return [];
     const since = new Date(Date.now() - 31 * DAY_MS).toISOString().slice(0, 10);
-    const days = must(await db.from('tracker_days').select('account_id, day, followers, views')
-      .in('account_id', rows.map(r => r.id)).gte('day', since).order('day')) as any[];
+    const days = await inParts<any>(rows.map(r => r.id), some => db.from('tracker_days').select('account_id, day, followers, views')
+      .in('account_id', some).gte('day', since).order('day'));
     const by = new Map<string, Day[]>();
     for (const d of days) by.set(d.account_id, [...(by.get(d.account_id) ?? []), [d.day, d.followers, d.views]]);
     return rows.map(r => ({ ...r, days: by.get(r.id) ?? [] }));
@@ -70,16 +81,18 @@ export function trackerApi(db: any, userId: string, run: Run) {
     return { boards: list, accounts: accounts as Account[], events, chat, plan: p, connectedAt: (key as any)?.created_at ?? null };
   }
 
-  const eventsFor = async (ids: string[]): Promise<TrackerEvent[]> => (ids.length
-    ? must(await db.from('tracker_events').select('id, account_id, kind, n, post, fresh, at').in('account_id', ids).order('at', { ascending: false })) : []);
+  const eventsFor = async (ids: string[]): Promise<TrackerEvent[]> =>
+    (await inParts<TrackerEvent>(ids, some => db.from('tracker_events').select('id, account_id, kind, n, post, fresh, at').in('account_id', some).order('at', { ascending: false })))
+      .sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
   async function plan(): Promise<Plan> {
-    const on = billing();
+    const on = selling();
     const [row, used] = await Promise.all([
       on ? db.from('user_tokens').select('plan').eq('user_id', userId).maybeSingle().then(must) : null,
-      db.from('tracker_usage').select('count').eq('day', month()).eq('key', `messages:${userId}`).maybeSingle().then(must),
+      db.from('tracker_usage').select('key, count').eq('day', month()).in('key', [`messages:${userId}`, `videos:${userId}`]).then(must),
     ]);
-    return { name: on && ((row as any)?.plan ?? 'free') === 'free' ? 'free' : 'pro', billing: on, messages: (used as any)?.count ?? 0 };
+    const of = (what: string) => (used as any[]).find(u => u.key === `${what}:${userId}`)?.count ?? 0;
+    return { name: on ? planOf((row as any)?.plan) : 'pro', billing: on, messages: of('messages'), videos: of('videos') };
   }
 
   async function board(id: unknown): Promise<Board> {
@@ -131,7 +144,7 @@ export function trackerApi(db: any, userId: string, run: Run) {
     const all = await boards();
     const b = all.find(x => x.id === boardId);
     if (!b) throw new Refusal('That table is gone.', 404);
-    const list = targets.filter(t => t && t.network in NETWORKS && typeof t.handle === 'string' && t.handle.length <= 120).slice(0, 20);
+    const list = targets.filter(t => t && t.network in NETWORKS && typeof t.handle === 'string' && t.handle.length <= 120).slice(0, 50);
     if (!list.length) throw new Refusal('Paste a profile link.');
     must(await db.from('tracker_accounts').upsert(list.map(t => ({ network: t.network, handle: t.handle })), { onConflict: 'network,handle' }));
     const ids: string[] = [];
@@ -142,7 +155,9 @@ export function trackerApi(db: any, userId: string, run: Run) {
     // The same account on two tables is one account: it is read once.
     const { name: tier } = await plan();
     if (new Set([...all.flatMap(x => x.accounts), ...fresh]).size > PLANS[tier].accounts) {
-      throw new Refusal(tier === 'free' ? `${PLANS.free.accounts} accounts are free. Pro, in Settings, tracks ${PLANS.pro.accounts}.` : `${PLANS.pro.accounts} accounts is the most. Remove one first.`, 402);
+      throw new Refusal(tier === 'free' ? `${PLANS.free.accounts} accounts are free. Settings has plans with more.`
+        : tier === 'pro' ? `Pro tracks ${PLANS.pro.accounts} accounts.${selling() ? ' Settings has a plan with more.' : ''}`
+        : `${PLANS.unlimited.accounts} accounts is where fair use ends. Write to support@chumoku.co for more.`, 402);
     }
     if (fresh.length) {
       must(await db.from('tracker_board_accounts').upsert(fresh.map((account_id, i) => ({ board_id: b.id, account_id, position: b.accounts.length + i })), { onConflict: 'board_id,account_id' }));
@@ -202,57 +217,95 @@ export function trackerApi(db: any, userId: string, run: Run) {
   const posts = async (id: unknown): Promise<Post[]> => (await owned(id)).posts ?? [];
 
   const spend = async (key: string, limit: number): Promise<boolean> => must(await db.rpc('tracker_spend', { p_key: key, p_limit: limit }));
-  // One message, or one video watched for Claude or Codex: what Gemini costs.
-  async function spendMessage() {
+  // Gemini is what costs here: a chat message, and a video watched, wherever it
+  // was asked for.
+  async function spendMonth(what: 'messages' | 'videos'): Promise<void> {
     const { name: tier } = await plan();
-    if (await must(await db.rpc('tracker_spend_month', { p_key: `messages:${userId}`, p_limit: PLANS[tier].messages }))) return;
-    throw new Refusal(tier === 'free' ? `That was the last of ${PLANS.free.messages} free messages this month. Pro, in Settings, has ${PLANS.pro.messages}.` : `That was the last of ${PLANS.pro.messages} messages this month.`, 402);
+    const most = PLANS[tier][what];
+    if (!most) throw new Refusal(what === 'messages' ? 'Chat comes with a paid plan. They are in Settings.' : 'Watching videos comes with a paid plan. They are in Settings on chumoku.co.', 402);
+    if (await must(await db.rpc('tracker_spend_month', { p_key: `${what}:${userId}`, p_limit: most }))) return;
+    throw new Refusal(`That was the last of ${most} ${what === 'messages' ? 'messages' : 'watched videos'} this month.${tier === 'pro' && selling() ? ' Settings has a plan with more.' : ''}`, 402);
   }
 
   // ── The chat ───────────────────────────────────────────────────────────────
   const history = async (limit: number): Promise<Exchange[]> =>
     (must(await db.from('tracker_chat').select('id, q, a, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit)) as Exchange[]).reverse();
 
-  // The model sees every table as it is on screen, then each account's latest
-  // posts with their numbers. It opens a video itself when the question needs one.
+  // What the model is given, smallest first, so a message about two hundred
+  // accounts costs about what one about five does: a line of numbers for every
+  // account, the posts that stood out, and the last few exchanges. It opens the
+  // posts of the accounts the question is about, and a video, itself.
   async function chat(question: unknown): Promise<Exchange> {
     const q = String(question ?? '').trim().slice(0, 2000);
     if (!q) throw new Refusal('Ask something.');
     const list = (await boards()).filter(b => b.accounts.length);
     if (!list.length) throw new Refusal('Add an account first.');
-    await spendMessage();
+    await spendMonth('messages');
 
     const ids = [...new Set(list.flatMap(b => b.accounts))];
     const earlier = await history(6);
-    const rows = must(await db.from('tracker_accounts').select(`${ACCOUNT}, posts`).in('id', ids)) as any[];
+    const rows = await inParts<any>(ids, some => db.from('tracker_accounts').select(`${ACCOUNT}, posts`).in('id', some));
     const accounts = await withDays(rows.map(({ posts: _, ...r }) => r));
-    const each = Math.max(4, Math.min(20, Math.floor(150 / ids.length)));
-    const numbered: { row: any; post: Post }[] = [];
-    const listing = rows.map(row => {
-      // The latest, and the best of the older ones: what worked is often not recent.
-      const all = (row.posts ?? []) as Post[];
-      const some = [...all.slice(0, each), ...all.slice(each).sort((x, y) => score(y) - score(x)).slice(0, 3)];
-      const lines = some.map(p => {
-        numbered.push({ row, post: p });
-        return `  [${numbered.length}]${p.video ? ' video' : ''} ${p.at.slice(0, 10)}, ${counts(p) || 'no counts'}: ${p.title.slice(0, 120) || 'untitled'}`;
-      });
-      return `${NETWORKS[row.network as Account['network']].name} ${label(row)}\n${lines.join('\n') || '  no posts visible'}`;
-    });
+    const number = new Map(ids.map((id, i) => [id, i + 1]));
+    const row = (id: string) => rows.find(r => r.id === id);
 
-    let watched = 0;
+    const numbered: { row: any; post: Post }[] = [];
+    const line = (r: any, p: Post, whose = false) => {
+      let n = numbered.findIndex(x => x.post === p) + 1;
+      if (!n) n = numbered.push({ row: r, post: p });
+      return `  [${n}]${p.video ? ' video' : ''} ${p.at.slice(0, 10)}, ${counts(p) || 'no counts'}${whose ? ` against a usual ${shortNumber(r.stats?.usual ?? 0)}, ${NETWORKS[r.network as Account['network']].name} ${label(r)}` : ''}: ${p.title.slice(0, 120) || 'untitled'}`;
+    };
+    // The latest, and the best of the older ones: what worked is often not recent.
+    const postsOf = (r: any, latest: number) => {
+      const all = (r.posts ?? []) as Post[];
+      const some = [...all.slice(0, latest), ...all.slice(latest).sort((x, y) => score(y) - score(x)).slice(0, 3)];
+      return `Account ${number.get(r.id)}, ${NETWORKS[r.network as Account['network']].name} ${label(r)}\n${some.map(p => line(r, p)).join('\n') || '  no posts visible'}`;
+    };
+
+    const tables = list.map(b => {
+      const on = b.accounts.map(id => accounts.find(a => a.id === id)!).filter(Boolean);
+      const t = totals(on, b.period);
+      return `Table "${b.name}", last ${b.period} days, together ${shown(t.followers)} followers${t.gained ? ` (${signed(t.gained)})` : ''}, ${shown(t.views)} views, ${shown(t.posts)} posts\n${on.map(a => `${number.get(a.id)}. ${NETWORKS[a.network].name} ${label(a)}: ${(ids.length > MANY ? brief : numbersOf)(a, b.period)}`).join('\n')}`;
+    }).join('\n\n');
+
+    const few = ids.length <= FEW;
+    let posts = '';
+    if (few) posts = `Latest posts, then the best older ones:\n${rows.map(r => postsOf(r, 14)).join('\n')}`;
+    else {
+      const recent = rows.filter(r => r.stats?.usual).flatMap(r => ((r.posts ?? []) as Post[])
+        .filter(p => p.views != null && Date.now() - Date.parse(p.at) < 30 * DAY_MS).map(p => ({ r, p, x: p.views! / r.stats.usual })));
+      recent.sort((x, y) => y.x - x.x);
+      posts = `Posts of the last 30 days furthest above their account's usual views:\n${recent.slice(0, 15).map(({ r, p }) => line(r, p, true)).join('\n') || '  none'}\n\nOnly these posts are shown. Use get_posts for the accounts the question is about.`;
+    }
+
+    let watched = 0, opened = 0;
     const answer = await callLLMWithTools(
-      `${list.map(b => table(b, b.accounts.map(id => accounts.find(a => a.id === id)!))).join('\n\n')}\n\nLatest posts, then the best older ones:\n${listing.join('\n')}${earlier.map(e => `\n\nThey asked: ${e.q.slice(0, 500)}\nYou answered: ${e.a.slice(0, 1500)}`).join('')}\n\nThey ask now: ${q}`,
+      `Today is ${today()}. A plus after a number means at least that many.\n\n${tables}\n\n${posts}${earlier.map(e => `\n\nThey asked: ${e.q.slice(0, 500)}\nYou answered: ${e.a.slice(0, 1500)}`).join('')}\n\nThey ask now: ${q}`,
       {
-        model: MODEL, system: CHAT, maxTokens: 1500, maxRounds: 3,
-        tools: [{
+        model: MODEL, system: CHAT, maxTokens: 1500, maxRounds: 5,
+        tools: [...(few ? [] : [{
+          name: 'get_posts',
+          description: `The latest posts of some accounts, with views, likes and dates, then the best older ones. Ask for all the accounts you need at once, ${OPEN} at most in one answer.`,
+          parameters: { type: 'OBJECT', properties: { accounts: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'The numbers the accounts have in the tables' } }, required: ['accounts'] },
+        }]), {
           name: 'watch_video',
-          description: 'Watch one video from the list and get back what is on screen and what is said. Use it only when the answer depends on what is inside a video: its hook, its format, why it worked. Never more than two in one answer.',
-          parameters: { type: 'OBJECT', properties: { number: { type: 'INTEGER', description: 'The number in square brackets' } }, required: ['number'] },
+          description: 'Watch one video and get back what is on screen and what is said. Use it only when the answer depends on what is inside a video: its hook, its format, why it worked. Never more than two in one answer.',
+          parameters: { type: 'OBJECT', properties: { number: { type: 'INTEGER', description: 'The post\'s number in square brackets' } }, required: ['number'] },
         }],
-        run: async ({ args }) => {
+        run: async ({ name: tool, args }) => {
+          if (tool === 'get_posts') {
+            const wanted = [...new Set((Array.isArray(args.accounts) ? args.accounts : []).map(n => ids[Number(n) - 1]).filter(Boolean))].slice(0, OPEN - opened);
+            if (!wanted.length) return 'No more accounts can be opened. Answer with what you have.';
+            opened += wanted.length;
+            return wanted.map(id => postsOf(row(id), 12)).join('\n');
+          }
           const item = numbered[Number(args.number) - 1];
           if (!item?.post.video) return 'That post is not a video.';
           if (++watched > 2) return 'That is enough videos. Answer with what you have.';
+          try { await spendMonth('videos'); } catch (e) {
+            if (e instanceof Refusal) return `Not watched: ${e.message} Tell them in one line, and answer from the numbers.`;
+            throw e;
+          }
           return await watch(item.row, item.post);
         },
       },
@@ -270,7 +323,7 @@ export function trackerApi(db: any, userId: string, run: Run) {
     const post = (row.posts as Post[]).find(p => p.url === link || p.id === link);
     if (!post) throw new Refusal('That post is not among the ones read. Take its link from get_posts.');
     if (!post.video) throw new Refusal('That post is not a video.');
-    await spendMessage();
+    await spendMonth('videos');
     return watch(row, post);
   }
 
@@ -306,15 +359,24 @@ export const hash = async (s: string) =>
 export const counts = (p: Post) => [p.views != null && `${shortNumber(p.views)} views`, p.likes != null && `${shortNumber(p.likes)} likes`, p.comments != null && `${shortNumber(p.comments)} comments`].filter(Boolean).join(', ');
 const label = (a: Pick<Account, 'network' | 'handle' | 'name'>) => [shownHandle(a.network, a.handle), a.name && `(${a.name})`].filter(Boolean).join(' ');
 
-// A table as text: what the model reads, and what Claude gets over MCP.
+function numbersOf(a: Account, period: Board['period']): string {
+  if (a.problem === 'not_found') return 'not found';
+  const cells = COLUMN_IDS.map(c => [c, cellText(a, c, period)] as const).filter(([, v]) => v !== '–')
+    .map(([c, v]) => `${COLUMNS[c].label.toLowerCase()} ${v}`);
+  const g = gain(a, period);
+  if (g) cells.push(`followers ${signed(g.value) || '0'} since ${g.since}`);
+  if (a.problem === 'private') cells.push('private, posts not visible');
+  return cells.join(', ') || 'not read yet';
+}
+
+function brief(a: Account, period: Board['period']): string {
+  const g = gain(a, period)?.value, t = (c: 'followers' | 'views' | 'usual' | 'last') => cellText(a, c, period);
+  return a.problem ? a.problem.replace('_', ' ') : `${t('followers')} followers${g ? ` (${signed(g)})` : ''}, ${t('views')} views, usual ${t('usual')}, last ${t('last')}`;
+}
+
+// A table as text: what Claude and Codex get.
 export function table(b: Board, accounts: Account[]): string {
-  const rows = sortAccounts(accounts, b).map(a => {
-    const cells = COLUMN_IDS.map(c => [c, cellText(a, c, b.period)] as const).filter(([, v]) => v !== '–')
-      .map(([c, v]) => `${COLUMNS[c].label.toLowerCase()} ${v}`);
-    const g = gain(a, b.period);
-    if (g) cells.push(`followers ${signed(g.value) || '0'} since ${g.since}`);
-    return `- ${NETWORKS[a.network].name} ${label(a)}: ${a.problem === 'private' ? 'private, posts not visible' : a.problem === 'not_found' ? 'not found' : cells.join(', ') || 'not read yet'}. ${profileUrl(a.network, a.handle)}`;
-  });
+  const rows = sortAccounts(accounts, b).map(a => `- ${NETWORKS[a.network].name} ${label(a)}: ${numbersOf(a, b.period)}. ${profileUrl(a.network, a.handle)}`);
   return `Table "${b.name}", today is ${today()}, totals are for the last ${b.period} days. A plus after a number means at least that many.\n${rows.join('\n')}`;
 }
 

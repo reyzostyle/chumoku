@@ -130,13 +130,18 @@ export interface Board {
 
 export interface Exchange { id: string; q: string; a: string; created_at: string }
 
-// What a person may use. One plan, so the question is only whether you have it.
+// What a person may use. Messages and videos are a month's, reads a day's.
+// `unlimited` is sold under that word and held to these numbers, which the
+// Terms print (section 6): what it costs to serve has to stay under its price.
 export const PLANS = {
-  free: { accounts: 3, messages: 10, reads: 10 },
-  pro: { accounts: 30, messages: 150, reads: 60 },      // reads are a day's, the others a month's
+  free: { label: 'Free', price: 0, accounts: 3, messages: 0, videos: 0, reads: 6 },
+  pro: { label: 'Pro', price: 9, accounts: 20, messages: 100, videos: 20, reads: 40 },
+  unlimited: { label: 'Unlimited', price: 19, accounts: 200, messages: 300, videos: 100, reads: 200 },
 } as const;
-export const PRICE = 9;                                  // dollars a month
-export interface Plan { name: keyof typeof PLANS; billing: boolean; messages: number }
+export type PlanName = keyof typeof PLANS;
+// How user_tokens.plan, older than this product, spells them.
+export const planOf = (stored: string | null | undefined): PlanName => (!stored || stored === 'free' ? 'free' : stored === 'agency' ? 'unlimited' : 'pro');
+export interface Plan { name: PlanName; billing: boolean; messages: number; videos: number }
 
 // ── Arithmetic ───────────────────────────────────────────────────────────────
 const DAY = 86_400_000;

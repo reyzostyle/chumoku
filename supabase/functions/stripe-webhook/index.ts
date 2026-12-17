@@ -16,6 +16,8 @@ const PRICE_TO_PLAN: Record<string, string> = {
 // Plus even for someone who bought Pro.
 // deno-lint-ignore no-explicit-any
 function planOf(price: any): string {
+  // The tracker's prices say it themselves (billing/handle.ts).
+  if (price?.metadata?.plan) return price.metadata.plan;
   const product = typeof price?.product === 'string' ? price.product : price?.product?.id;
   const pro = ['STRIPE_AGENCY_MONTHLY_PRODUCT_ID', 'STRIPE_AGENCY_YEARLY_PRODUCT_ID', 'STRIPE_AGENCY_PRODUCT_ID'].map(k => Deno.env.get(k));
   if (product && pro.includes(product)) return 'agency';

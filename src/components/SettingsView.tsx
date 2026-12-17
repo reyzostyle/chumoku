@@ -3,10 +3,11 @@ import { ArrowRightUpOutlineIcon as Out, CopyOutlineIcon as Copy } from '@solar-
 import { useAuth } from '../contexts/AuthContext';
 import { DISCORD_URL, SUPPORT_EMAIL } from '../lib/brand';
 import { FUNCTIONS_URL, getSessionToken, supabase } from '../lib/supabase';
-import { PLANS, PRICE, tracker, type TrackerState } from '../lib/tracker';
+import { PLANS, tracker, type PlanName, type TrackerState } from '../lib/tracker';
 import { Confirm } from './AccountSheet';
 import { Check, Claude, Codex, Discord } from './BrandIcons';
 import { Button, Page, PageHead, Panel, Seg } from './Page';
+import { Plans } from './Plans';
 
 const RED = { color: 'rgb(var(--danger-rgb))' }, MUTED = { color: 'var(--text-muted)' }, INK = { color: 'var(--text)' };
 
@@ -16,7 +17,7 @@ export function SettingsView({ data, onConnected }: { data: TrackerState; onConn
       <PageHead title="Settings" />
       <div className="space-y-3">
         {data.plan.billing && <PlanPanel data={data} />}
-        <Assistants connectedAt={data.connectedAt} locked={data.plan.name === 'free'} onConnected={onConnected} />
+        <Assistants connectedAt={data.connectedAt} onConnected={onConnected} />
         <Panel>
           <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3">
             <Discord className="w-5 h-5 flex-shrink-0" />
@@ -38,37 +39,51 @@ export function SettingsView({ data, onConnected }: { data: TrackerState; onConn
 
 const date = (at: string) => new Date(at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
+type Sub = { until?: string; ending?: boolean };
 function PlanPanel({ data }: { data: TrackerState }) {
   const { plan } = data;
-  const [sub, setSub] = useState<{ until?: string; ending?: boolean }>({});
-  const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState(false);
+  const [sub, setSub] = useState<Sub>({});
+  const [busy, setBusy] = useState<PlanName | 'sub' | null>(null);
+  const [sure, setSure] = useState<'cancel' | PlanName | null>(null);
   const [error, setError] = useState('');
-  const bill = <T,>(action: string) => tracker<T>(action, {}, 'That did not work. Try again.', 'billing');
-  const pro = plan.name === 'pro';
-  useEffect(() => { if (pro) tracker<typeof sub>('status', {}, '', 'billing').then(setSub).catch(() => {}); }, [pro]);
-  const change = async (action: 'cancel' | 'resume') => {
-    setBusy(true); setError(''); setSure(false);
-    try { setSub(await bill<typeof sub>(action)); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  const bill = <T,>(action: string, to?: PlanName) => tracker<T>(action, { plan: to }, 'That did not work. Try again.', 'billing');
+  const paid = plan.name !== 'free';
+  useEffect(() => { if (paid) tracker<Sub>('status', {}, '', 'billing').then(setSub).catch(() => {}); }, [paid]);
+  const run = async (what: PlanName | 'sub', work: () => Promise<void>) => {
+    setBusy(what); setError(''); setSure(null);
+    try { await work(); } catch (e) { setError((e as Error).message); setBusy(null); }
   };
-  const buy = async () => {
-    setBusy(true); setError('');
-    try { window.location.href = (await bill<{ url: string }>('checkout')).url; } catch (e) { setError((e as Error).message); setBusy(false); }
-  };
-  const limits = PLANS[plan.name], used = new Set(data.boards.flatMap(b => b.accounts)).size;
+  const change = (action: 'cancel' | 'resume') => run('sub', async () => { setSub(await bill<Sub>(action)); setBusy(null); });
+  const pick = (to: PlanName) => run(to, async () => {
+    if (!paid) { window.location.href = (await bill<{ url: string }>('checkout', to)).url; return; }
+    await bill('switch', to);
+    window.location.reload();
+  });
+
+  const { accounts, messages, videos, label } = PLANS[plan.name], used = new Set(data.boards.flatMap(b => b.accounts)).size;
+  // What is sold as unlimited is counted, not measured against a number.
+  const of = (n: number, most: number, what: string) => `${plan.name === 'unlimited' ? n : `${Math.min(n, most)} of ${most}`} ${what}`;
   return (
     <Panel>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-[15px] font-medium flex-1" style={INK}>{pro ? 'Pro' : 'Free'}</p>
-        {pro ? sub.until && (sub.ending ? <Button size="sm" variant="secondary" onClick={() => change('resume')} disabled={busy}>Keep Pro</Button> : !sure && <Button size="sm" variant="text" onClick={() => setSure(true)} disabled={busy}>Cancel</Button>)
-          : <Button size="sm" variant="primary" onClick={buy} disabled={busy}>{busy ? 'Opening' : `Get Pro, $${PRICE} a month`}</Button>}
+        <p className="text-[15px] font-medium flex-1" style={INK}>{label}</p>
+        {sub.until && !sub.ending && !sure && plan.name === 'unlimited' && <Button size="sm" variant="text" onClick={() => setSure('pro')} disabled={!!busy}>Switch to Pro</Button>}
+        {sub.until && (sub.ending ? <Button size="sm" variant="secondary" onClick={() => change('resume')} disabled={!!busy}>Keep {label}</Button> : !sure && <Button size="sm" variant="text" onClick={() => setSure('cancel')} disabled={!!busy}>Cancel</Button>)}
       </div>
       <p className="text-[13px] mt-2" style={MUTED}>
-        {used} of {limits.accounts} accounts, {Math.min(plan.messages, limits.messages)} of {limits.messages} messages this month
+        {[used > accounts ? `${used} accounts` : of(used, accounts, 'accounts'), messages && of(plan.messages, messages, 'messages'), videos && `${Math.min(plan.videos, videos)} of ${videos} videos this month`].filter(Boolean).join(', ')}
         {sub.until && `. ${sub.ending ? 'Ends' : 'Renews'} ${date(sub.until)}`}
       </p>
-      {!pro && <p className="text-[13px] mt-1" style={MUTED}>Pro has {PLANS.pro.accounts} accounts, {PLANS.pro.messages} messages, Claude and Codex</p>}
-      {sure && <div className="mt-4"><Confirm text={`Pro stays on until ${date(sub.until!)}.`} yes="Cancel Pro" no="Keep it" onYes={() => change('cancel')} onNo={() => setSure(false)} /></div>}
+      {sure === 'cancel' && <div className="mt-4"><Confirm text={`${label} stays on until ${date(sub.until!)}.`} yes={`Cancel ${label}`} no="Keep it" onYes={() => change('cancel')} onNo={() => setSure(null)} /></div>}
+      {sure && sure !== 'cancel' && (
+        <div className="mt-4"><Confirm
+          text={sure === 'unlimited' ? `$${PLANS.unlimited.price} a month from now, less what is left of ${label}.` : `$${PLANS[sure].price} a month. What is left of ${label} comes off the next bills.`}
+          yes={`Switch to ${PLANS[sure].label}`} onYes={() => pick(sure)} onNo={() => setSure(null)}
+        /></div>
+      )}
+      {(!paid || (plan.name === 'pro' && sub.until && !sure)) && (
+        <div className="mt-5"><Plans names={paid ? ['unlimited'] : ['pro', 'unlimited']} busy={busy === 'sub' ? null : busy} action={n => (paid ? `Switch to ${PLANS[n].label}` : `Get ${PLANS[n].label}`)} onPick={n => (paid ? setSure(n) : pick(n))} /></div>
+      )}
       {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}
     </Panel>
   );
@@ -76,7 +91,7 @@ function PlanPanel({ data }: { data: TrackerState }) {
 
 // One link for both. It is shown once, when it is made: the server keeps only
 // its hash.
-function Assistants({ connectedAt, locked, onConnected }: { connectedAt: string | null; locked: boolean; onConnected: (at: string | null) => void }) {
+function Assistants({ connectedAt, onConnected }: { connectedAt: string | null; onConnected: (at: string | null) => void }) {
   const [link, setLink] = useState('');
   const [app, setApp] = useState<'claude' | 'codex'>('claude');
   const [copied, setCopied] = useState(false);
@@ -102,7 +117,7 @@ function Assistants({ connectedAt, locked, onConnected }: { connectedAt: string 
         <span className="flex items-center gap-2 flex-shrink-0"><Claude className="w-5 h-5" /><Codex className="w-5 h-5" /></span>
         <p className="text-[15px] font-medium flex-1 whitespace-nowrap" style={INK}>Claude and Codex</p>
         {connectedAt && <Button size="sm" variant="text" onClick={off}>Turn off</Button>}
-        {!locked && <Button size="sm" variant={connectedAt ? 'ghost' : 'secondary'} onClick={make} disabled={busy}>{connectedAt ? 'New link' : 'Get link'}</Button>}
+        <Button size="sm" variant={connectedAt ? 'ghost' : 'secondary'} onClick={make} disabled={busy}>{connectedAt ? 'New link' : 'Get link'}</Button>
       </div>
       {link ? (
         <div className="mt-5">
@@ -119,7 +134,7 @@ function Assistants({ connectedAt, locked, onConnected }: { connectedAt: string 
         </div>
       ) : (
         <p className="text-[13px] mt-2" style={MUTED}>
-          {locked ? 'Comes with Pro' : connectedAt ? `Link made ${date(connectedAt)}. A new one replaces it.` : 'Your accounts, posts and videos in any chat'}
+          {connectedAt ? `Link made ${date(connectedAt)}. A new one replaces it.` : 'Your accounts, posts and videos in any chat'}
         </p>
       )}
       {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}
