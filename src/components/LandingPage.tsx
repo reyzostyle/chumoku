@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import {
-  AltArrowDownOutlineIcon as ChevronDown, AltArrowRightOutlineIcon as ChevronRight, CloseCircleOutlineIcon as X,
+  AltArrowDownOutlineIcon as ChevronDown, CloseCircleOutlineIcon as X,
   HamburgerMenuOutlineIcon as Menu, LetterOutlineIcon as Mail,
 } from '@solar-icons/react';
 import { DISCORD_URL, SELLING, SUPPORT_EMAIL } from '../lib/brand';
@@ -8,7 +8,8 @@ import { FAQS } from '../lib/faq';
 import { NETWORKS, NETWORK_IDS, PLANS } from '../lib/tracker';
 import { PENDING_ADD_KEY } from '../lib/intents';
 import { AuthModal } from './AuthModal';
-import { Features, McpDemo, McpSteps, Orbit, Who, Window } from './LandingParts';
+import { Claude, Codex } from './BrandIcons';
+import { Features, Floats, McpDemo, Who, Window } from './LandingParts';
 import { NetworkIcon } from './NetworkIcon';
 import { Plans } from './Plans';
 
@@ -124,15 +125,15 @@ export function LandingPage() {
           )}
         </nav>
 
-        {/* ── Hero: the mascot, the promise, the one thing to do, the product ── */}
+        {/* ── Hero: the promise, the one thing to do, the product ────────── */}
         <div className="dawn">
-          <header className={`${SECTION} relative pt-10 sm:pt-14 pb-20 sm:pb-28`}>
-            <Orbit />
-            <h1 className="animate-fade-in-up text-center font-medium mx-auto mt-6 sm:mt-8" style={{ fontSize: 'clamp(2.5rem, 1.2rem + 5vw, 5rem)', letterSpacing: '-0.045em', lineHeight: 1 }}>
+          <header className={`${SECTION} relative pt-32 sm:pt-28 pb-20 sm:pb-28`}>
+            <Floats />
+            <h1 className="animate-fade-in-up text-center font-medium mx-auto" style={{ fontSize: 'clamp(2.5rem, 1.2rem + 5vw, 5rem)', letterSpacing: '-0.045em', lineHeight: 1 }}>
               <span className="block">Post everywhere.</span>
               <span className="block">Know what works.</span>
             </h1>
-            <p className="animate-fade-in-up delay-100 text-center text-balance text-[16px] sm:text-[18px] leading-relaxed max-w-[34ch] sm:max-w-[46ch] mx-auto mt-5" style={{ color: 'rgba(255,255,255,0.72)' }}>All your accounts in one place, and an AI that has seen every number.</p>
+            <p className="animate-fade-in-up delay-100 text-center text-balance text-[16px] sm:text-[18px] leading-relaxed max-w-[34ch] sm:max-w-[46ch] mx-auto mt-5" style={{ color: 'var(--text-muted)' }}>All your accounts in one place, and an AI that has seen every number.</p>
             <form onSubmit={start} className="animate-fade-in-up delay-100 ask max-w-md mx-auto mt-8" style={{ alignItems: 'center' }}>
               <input
                 value={accounts} onChange={e => setAccounts(e.target.value)} placeholder="@name or profile link" aria-label="@name or profile link"
@@ -167,20 +168,19 @@ export function LandingPage() {
 
         {/* ── MCP: what it is, how it is done, what it is like ──────────────── */}
         <section id="mcp" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
-          <div className="claude-panel px-5 py-10 sm:p-12 grid gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <div className="mcp-panel">
             <div>
-              <p className="mcp-tag">MCP</p>
-              <h2 className="land-h mt-5">Your AI has never seen your channel.</h2>
-              <p className="text-[16px] leading-relaxed mt-4 mb-9 text-balance" style={{ color: 'var(--text-muted)' }}>MCP is a link that shows it. Paste it once, and every answer is about your videos.</p>
-              <McpSteps />
+              <h2 className="land-h">Your AI has never seen your channel.</h2>
+              <p className="text-[16px] leading-relaxed mt-4 text-balance" style={{ color: 'var(--text-muted)' }}>One MCP link, and it knows your numbers.</p>
+              <p className="flex items-center gap-5 mt-8 text-[14px] font-medium"><span className="flex items-center gap-2"><Claude className="w-5 h-5" />Claude</span><span className="flex items-center gap-2"><Codex className="w-5 h-5" />Codex</span></p>
             </div>
             <McpDemo />
           </div>
         </section>
 
         <section id="pricing" className={`${SECTION} pb-20 sm:pb-32 scroll-mt-20`}>
-          <h2 className="land-h mb-9 sm:mb-12">{SELLING ? 'Start free.' : 'Free while it is new.'}</h2>
-          <Plans off={SELLING ? [] : ['unlimited']} action={n => (n === 'free' ? 'Start free' : SELLING ? `Get ${PLANS[n].label}` : 'Free for now')} onPick={() => setAuthModal('signup')} />
+          <h2 className="land-h mb-9 sm:mb-12">Pricing</h2>
+          <Plans action={n => (n === 'free' ? 'Get started' : `Get ${PLANS[n].label}`)} onPick={() => setAuthModal('signup')} />
         </section>
 
         {/* ── FAQ ──────────────────────────────────────────────────────────── */}
@@ -191,9 +191,8 @@ export function LandingPage() {
 
         <section className={`${SECTION} pb-20 sm:pb-32`}>
           <div className="land-end">
-            <img src="/mascot/chumoku-excited.svg" alt="" loading="lazy" width={400} height={440} className="w-28 sm:w-36 h-auto mx-auto bob" />
-            <h2 className="land-h mt-6">Go see what worked.</h2>
-            <button onClick={() => setAuthModal('signup')} className="btn btn--primary mt-8">Get started<ChevronRight className="w-3.5 h-3.5" /></button>
+            <h2 className="text-[22px] sm:text-[26px] font-medium tracking-tight">Go see what worked.</h2>
+            <button onClick={() => setAuthModal('signup')} className="btn btn--primary">Get started</button>
           </div>
         </section>
 

@@ -6,7 +6,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { PLANS, type PlanName } from '../lib/tracker';
 
-export type Tab = 'accounts' | 'chat' | 'settings';
+export type Tab = 'accounts' | 'chat' | 'settings' | 'upgrade';
 const KEY = 'chumoku_sidebar_collapsed';
 const kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 
@@ -29,7 +29,7 @@ export function Rail({ at, here, plan }: { at: Tab; here: string; plan: PlanName
           {link('chat', '#/chat', 'Chat', <Chat />)}
         </nav>
         <nav aria-label="More">
-          {plan !== 'unlimited' && <a href="#/settings" className="rail-link rail-up" title={closed ? 'Upgrade' : undefined}><Bolt /><span>Upgrade</span></a>}
+          {plan !== 'unlimited' && <a href="#/upgrade" className="rail-link rail-up" title={closed ? 'Upgrade' : undefined} aria-current={at === 'upgrade' ? 'page' : undefined}><Bolt /><span>Upgrade</span></a>}
           {link('settings', '#/settings', 'Settings', <Settings />)}
         </nav>
         <div className="rail-me">

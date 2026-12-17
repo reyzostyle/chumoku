@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { change, changeText, count, dailyViews, shown, totals, type Account, type Period } from '../lib/tracker';
 import { Delta } from './Delta';
 
@@ -11,33 +11,47 @@ export function Summary({ accounts, period }: { accounts: Account[]; period: Per
   const t = totals(accounts, period), views = change(accounts, 'views', period), posts = change(accounts, 'posts', period);
   const days = dailyViews(accounts, period);
   return (
-    <section className="plate summary">
+    <section className="summary">
       <dl className="stats">
         <div><dt>Followers</dt><dd>{shown(t.followers)}<Delta by={t.gained} text={count(Math.abs(t.gained ?? 0))} title={`In ${period} days`} /></dd></div>
         <div><dt>Views</dt><dd>{shown(t.views)}<Delta by={views} text={changeText(views)} title={before(period)} /></dd></div>
         <div><dt>Posts</dt><dd>{shown(t.posts)}<Delta by={posts} text={changeText(posts)} title={before(period)} /></dd></div>
       </dl>
-      {days && <Bars days={days} up={views == null ? null : views >= 0} />}
+      {days && <Line days={days} up={views == null ? null : views >= 0} />}
     </section>
   );
 }
 
-function Bars({ days, up }: { days: { day: string; views: number; posts: number }[]; up: boolean | null }) {
+// Views by the day the posts went up, as a line. Pointing at it, or the arrow
+// keys, read a day.
+function Line({ days, up }: { days: { day: string; views: number; posts: number }[]; up: boolean | null }) {
   const [on, setOn] = useState<number | null>(null);
-  const most = Math.max(...days.map(d => d.views));
+  const id = useId();
+  const last = days.length - 1, most = Math.max(...days.map(d => d.views));
+  const x = (i: number) => (i / last) * 100, y = (i: number) => 100 - (days[i].views / most) * 94;
+  const path = days.map((_, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(i).toFixed(2)}`).join('');
   const at = on != null ? days[on] : null;
+  const say = (d: typeof days[number]) => (d.posts ? `${count(d.views)} views from ${d.posts === 1 ? '1 post' : `${d.posts} posts`}` : 'No posts');
+  const point = (e: React.PointerEvent) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setOn(Math.max(0, Math.min(last, Math.round(((e.clientX - box.left) / box.width) * last))));
+  };
   return (
-    <div className="bars" data-up={up ?? undefined}>
-      <p className="bars-say" aria-live="polite">{at ? <><b>{count(at.views)} views</b> from {at.posts === 1 ? '1 post' : `${at.posts} posts`} on {day(at.day)}</> : 'Views by posting day'}</p>
-      <div className="bars-plot" onPointerLeave={() => setOn(null)}>
-        {days.map((d, i) => (
-          <button
-            key={d.day} type="button" tabIndex={d.views ? 0 : -1} data-on={on === i} data-dim={on != null && on !== i} aria-label={`${day(d.day)}: ${d.views.toLocaleString('en-US')} views`}
-            onPointerEnter={() => setOn(i)} onPointerDown={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)}
-          ><i style={{ height: d.views ? `max(3px, ${(d.views / most) * 100}%)` : 0, animationDelay: `${i * 12}ms` }} /></button>
-        ))}
+    <div className="line" data-up={up ?? undefined}>
+      <p className="line-say" aria-live="polite">{at ? <><b>{say(at)}</b>, {day(at.day)}</> : 'Views by posting day'}</p>
+      <div
+        className="line-plot" role="slider" tabIndex={0} aria-label="Views by posting day" aria-valuemin={0} aria-valuemax={last} aria-valuenow={on ?? last} aria-valuetext={`${day(days[on ?? last].day)}: ${say(days[on ?? last])}`}
+        onPointerMove={point} onPointerDown={point} onPointerLeave={() => setOn(null)} onBlur={() => setOn(null)}
+        onKeyDown={e => { const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (by) { e.preventDefault(); setOn(Math.max(0, Math.min(last, (on ?? last) + by))); } }}
+      >
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.22" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+          <path d={`${path}L100 100L0 100Z`} fill={`url(#${id})`} />
+          <path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {on != null && <><i style={{ left: `${x(on)}%` }} /><b style={{ left: `${x(on)}%`, top: `${y(on)}%` }} /></>}
       </div>
-      <div className="bars-axis"><span>{day(days[0].day)}</span><span>Today</span></div>
+      <div className="line-axis"><span>{day(days[0].day)}</span><span>Today</span></div>
     </div>
   );
 }
@@ -46,10 +60,10 @@ function Bars({ days, up }: { days: { day: string; views: number; posts: number 
 export function Spark({ account, period, now }: { account: Account; period: Period; now?: number }) {
   const days = dailyViews([account], period, now);
   if (!days) return null;
-  const by = change([account], 'views', period), most = Math.max(...days.map(d => d.views)), step = 84 / days.length;
+  const by = change([account], 'views', period), most = Math.max(...days.map(d => d.views)), step = 82 / (days.length - 1);
   return (
     <svg className="spark" viewBox="0 0 84 26" width="84" height="26" data-up={by == null ? undefined : by >= 0} aria-hidden="true">
-      {days.map((d, i) => { const h = d.views ? Math.max(1.5, (d.views / most) * 26) : 0.75; return <rect key={d.day} x={i * step} y={26 - h} width={Math.max(1.5, Math.min(6, step - 1))} height={h} rx={0.75} data-none={!d.views || undefined} />; })}
+      <polyline points={days.map((d, i) => `${(1 + i * step).toFixed(1)},${(25 - (d.views / most) * 23).toFixed(1)}`).join(' ')} />
     </svg>
   );
 }

@@ -56,14 +56,14 @@ export function BoardView({ boards, board, accounts, reading, failed, act }: {
         <div className="plate p-5 sm:p-6"><img src="/mascot/chumoku-wink.png" alt="" className="w-20 h-auto mb-5" /><AddAccounts onAdd={act.add} /></div>
       ) : (<>
         <Summary accounts={accounts} period={board.period} />
-        <div className="plate">
+        <div className="tt-wrap">
           <BoardTable board={board} accounts={accounts} reading={reading} failed={failed} act={act} />
           <div style={{ borderTop: '1px solid var(--line)' }}>
             <Collapse open={!adding}>
               <button type="button" className="tt-add" onClick={() => setAdding(true)}><Plus className="w-4 h-4" /> Add account</button>
             </Collapse>
             <Collapse open={adding}>
-              <div className="p-5">{adding && <AddAccounts onAdd={async t => { await act.add(t); setAdding(false); }} onCancel={() => setAdding(false)} />}</div>
+              <div className="py-5">{adding && <AddAccounts onAdd={async t => { await act.add(t); setAdding(false); }} onCancel={() => setAdding(false)} />}</div>
             </Collapse>
           </div>
         </div>

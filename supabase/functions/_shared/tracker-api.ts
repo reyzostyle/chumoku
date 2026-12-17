@@ -155,8 +155,8 @@ export function trackerApi(db: any, userId: string, run: Run) {
     // The same account on two tables is one account: it is read once.
     const { name: tier } = await plan();
     if (new Set([...all.flatMap(x => x.accounts), ...fresh]).size > PLANS[tier].accounts) {
-      throw new Refusal(tier === 'free' ? `${PLANS.free.accounts} accounts are free. Settings has plans with more.`
-        : tier === 'pro' ? `Pro tracks ${PLANS.pro.accounts} accounts.${selling() ? ' Settings has a plan with more.' : ''}`
+      throw new Refusal(tier === 'free' ? `${PLANS.free.accounts} accounts are free. There are bigger plans under Upgrade.`
+        : tier === 'pro' ? `Pro tracks ${PLANS.pro.accounts} accounts.${selling() ? ' There is a bigger plan under Upgrade.' : ''}`
         : `${PLANS.unlimited.accounts} accounts is where fair use ends. Write to support@chumoku.co for more.`, 402);
     }
     if (fresh.length) {
@@ -222,9 +222,9 @@ export function trackerApi(db: any, userId: string, run: Run) {
   async function spendMonth(what: 'messages' | 'videos'): Promise<void> {
     const { name: tier } = await plan();
     const most = PLANS[tier][what];
-    if (!most) throw new Refusal(what === 'messages' ? 'Chat comes with a paid plan. They are in Settings.' : 'Watching videos comes with a paid plan. They are in Settings on chumoku.co.', 402);
+    if (!most) throw new Refusal(what === 'messages' ? 'Chat comes with a paid plan. They are under Upgrade.' : 'Watching videos comes with a paid plan. They are under Upgrade on chumoku.co.', 402);
     if (await must(await db.rpc('tracker_spend_month', { p_key: `${what}:${userId}`, p_limit: most }))) return;
-    throw new Refusal(`That was the last of ${most} ${what === 'messages' ? 'messages' : 'watched videos'} this month.${tier === 'pro' && selling() ? ' Settings has a plan with more.' : ''}`, 402);
+    throw new Refusal(`That was the last of ${most} ${what === 'messages' ? 'messages' : 'watched videos'} this month.${tier === 'pro' && selling() ? ' There is a bigger plan under Upgrade.' : ''}`, 402);
   }
 
   // ── The chat ───────────────────────────────────────────────────────────────

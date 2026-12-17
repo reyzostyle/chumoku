@@ -7,16 +7,17 @@ import { ChatView } from './ChatView';
 import { Overview } from './Overview';
 import { Rail, type Tab } from './Rail';
 import { SettingsView } from './SettingsView';
+import { UpgradeView } from './UpgradeView';
 import { Button, Loading, Page } from './Page';
 
 // The whole product after signing in (2026-12-17): tables of accounts, a chat
 // about them and settings. The address holds where you are (#/b/<id>, #/all,
-// #/chat, #/settings), so Back and a reload both do what they should.
+// #/chat, #/settings, #/upgrade), so Back and a reload both do what they should.
 
-type Place = { at: 'board'; id: string | null } | { at: 'all' | 'chat' | 'settings' };
+type Place = { at: 'board'; id: string | null } | { at: 'all' | 'chat' | 'settings' | 'upgrade' };
 const readPlace = (): Place => {
   const [, at, id] = window.location.hash.split('/');
-  return at === 'all' || at === 'chat' || at === 'settings' ? { at } : { at: 'board', id: id ?? null };
+  return at === 'all' || at === 'chat' || at === 'settings' || at === 'upgrade' ? { at } : { at: 'board', id: id ?? null };
 };
 const go = (hash: string) => { window.location.hash = hash; };
 
@@ -148,7 +149,7 @@ export function TrackerApp() {
   }
 
   const sheet = account ? data.accounts.find(a => a.id === account) : null;
-  const at: Tab = place.at === 'chat' || place.at === 'settings' ? place.at : 'accounts';
+  const at: Tab = place.at === 'chat' || place.at === 'settings' || place.at === 'upgrade' ? place.at : 'accounts';
   const here = board ? `#/b/${board.id}` : '#/';
   return (
     <div className="app">
@@ -157,6 +158,7 @@ export function TrackerApp() {
       <main ref={main} className="app-main">
         {place.at === 'chat' ? <ChatView chat={data.chat} asking={asking} failed={unanswered} plan={data.plan} onAsk={ask} onClear={() => { patch(d => ({ ...d, chat: [] })); setUnanswered(null); attempt(tracker('chat.clear')); }} />
           : place.at === 'settings' ? <SettingsView data={data} onConnected={at => patch(d => ({ ...d, connectedAt: at }))} />
+          : place.at === 'upgrade' ? <UpgradeView plan={data.plan} />
           : place.at === 'all' ? <Overview boards={data.boards} accounts={data.accounts} onNew={newBoard} onDelete={removeBoard} />
           : board ? (
             <BoardView
@@ -169,7 +171,7 @@ export function TrackerApp() {
         <div>
           <a href={here} aria-current={at === 'accounts' ? 'page' : undefined}><Person className="w-5 h-5" />Accounts</a>
           <a href="#/chat" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-5 h-5" />Chat</a>
-          <a href="#/settings" aria-current={place.at === 'settings' ? 'page' : undefined}><Settings className="w-5 h-5" />Settings</a>
+          <a href="#/settings" aria-current={at === 'settings' || at === 'upgrade' ? 'page' : undefined}><Settings className="w-5 h-5" />Settings</a>
         </div>
       </nav>
 

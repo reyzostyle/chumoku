@@ -2,15 +2,15 @@ import { PLANS, type PlanName } from '../lib/tracker';
 import { Check } from './BrandIcons';
 import { Button } from './Page';
 
-// The plans side by side, on the landing page and in Settings.
+// The plans side by side, on the landing page and under Upgrade.
 const HAS: Record<PlanName, string[]> = {
   free: [`${PLANS.free.accounts} accounts`, 'MCP'],
   pro: [`${PLANS.pro.accounts} accounts`, `${PLANS.pro.messages} chat messages a month`, `${PLANS.pro.videos} videos watched a month`, 'MCP'],
   unlimited: ['Unlimited accounts', 'Unlimited chat', `${PLANS.unlimited.videos} videos watched a month`, 'MCP'],
 };
 
-export function Plans({ names = ['free', 'pro', 'unlimited'], current, off = [], busy, action, onPick }: {
-  names?: PlanName[]; current?: PlanName; off?: PlanName[]; busy?: PlanName | null; action: (plan: PlanName) => string; onPick: (plan: PlanName) => void;
+export function Plans({ names = ['free', 'pro', 'unlimited'], current, off = [], soon, busy, action, onPick }: {
+  names?: PlanName[]; current?: PlanName; off?: PlanName[]; soon?: boolean; busy?: PlanName | null; action: (plan: PlanName) => string; onPick: (plan: PlanName) => void;
 }) {
   return (
     <>
@@ -22,7 +22,7 @@ export function Plans({ names = ['free', 'pro', 'unlimited'], current, off = [],
           <ul>
             {HAS[n].map(h => <li key={h}><Check className="w-3.5 h-3.5" />{h}</li>)}
           </ul>
-          <Button variant="primary" disabled={n === current || off.includes(n) || !!busy} onClick={() => onPick(n)}>{busy === n ? 'Opening' : n === current ? 'Your plan' : off.includes(n) ? 'Soon' : action(n)}</Button>
+          <Button variant="primary" disabled={n === current || off.includes(n) || !!busy} onClick={() => onPick(n)}>{busy === n ? 'Opening' : n === current ? 'Your plan' : soon && off.includes(n) ? 'Soon' : action(n)}</Button>
         </div>
       ))}
     </div>

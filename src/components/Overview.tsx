@@ -16,7 +16,7 @@ export function Overview({ boards, accounts, onNew, onDelete }: { boards: Board[
     <Page>
       <header className="mb-6 sm:mb-8"><TableTitle boards={boards} board={null} onNew={onNew} onDelete={onDelete} /></header>
       <Summary accounts={all} period={30} />
-      <div className="plate overflow-x-auto">
+      <div className="tt-wrap overflow-x-auto">
         <table className="tt">
           <thead><tr><th scope="col"><span className="sr-only">Table</span></th>{['Followers', 'Views', 'Likes', 'Posts'].map(h => <th key={h} scope="col"><span className="text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>{h}</span></th>)}<td className="tt-x" /></tr></thead>
           <tbody>

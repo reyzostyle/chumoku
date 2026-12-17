@@ -52,7 +52,7 @@ export async function handle(req: Request, db: any, stripe: any): Promise<Respon
         line_items: [{ quantity: 1, price: await priceFor(stripe, plan) }],
         allow_promotion_codes: true,
         metadata: { userId: user.id },
-        success_url: `${SITE}/?checkout=success#/settings`, cancel_url: `${SITE}/#/settings`,
+        success_url: `${SITE}/?checkout=success#/settings`, cancel_url: `${SITE}/#/upgrade`,
       });
       return json({ url: session.url });
     }

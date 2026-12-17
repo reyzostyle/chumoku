@@ -1,7 +1,6 @@
-import type { Account, Network } from './tracker';
+import { NETWORKS, type Account, type Network } from './tracker';
 
-// The accounts on the landing page wear the mascot's face, and every number in
-// them is made up. The page says so under the table.
+// The accounts on the landing page. Every number in them is made up. The page says so under the table.
 const DAY = 86_400_000;
 const day = (back: number) => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
 
@@ -12,7 +11,7 @@ function make(network: Network, followers: number, won: number, views: number, b
     return { views: v, likes: l, comments: Math.round(l / 18), posts: n, top: null, partial: false, vs: { views: [v, v / (1 + by)], likes: [l, l / (1 + by * 0.8)], comments: [l, l], posts: [n, Math.round(n * 0.85)] } as never };
   };
   return {
-    id: network, network, handle: 'yourname', name: 'You', avatar: '/mascot/chumoku-happy.svg', followers, problem: null,
+    id: network, network, handle: 'yourname', name: NETWORKS[network].name, avatar: '/shorts/avatar.jpg', followers, problem: null,
     stats: {
       7: window(part, week.filter(Boolean).length), 30: window(1, posts), usual, last: new Date(Date.now() - 5 * 3_600_000).toISOString(),
       daily: Object.fromEntries(shape.map((x, i) => [day(shape.length - 1 - i), [Math.round((x / all) * views), x ? 1 : 0]])),
