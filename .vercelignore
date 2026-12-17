@@ -9,13 +9,14 @@ extension
 dist-extension
 dist
 dist-ssr
-# All of the backend except the arithmetic the page shares with it.
+# All of the backend except the two files the page shares with it.
 supabase/*
 !supabase/functions
 supabase/functions/*
 !supabase/functions/_shared
 supabase/functions/_shared/*
 !supabase/functions/_shared/tracker-core.ts
+!supabase/functions/_shared/mcp-auth.ts
 *.mp4
 *.mov
 .preview
