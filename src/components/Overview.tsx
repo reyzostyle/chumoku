@@ -17,7 +17,7 @@ export function Overview({ boards, accounts, onNew, onDelete }: { boards: Board[
       <header className="mb-6 sm:mb-8"><TableTitle boards={boards} board={null} onNew={onNew} onDelete={onDelete} /></header>
       <Summary accounts={all} period={30} />
       <div className="tt-wrap overflow-x-auto">
-        <table className="tt">
+        <table className="tt" style={{ '--n': 4 } as React.CSSProperties}>
           <thead><tr><th scope="col"><span className="sr-only">Table</span></th>{['Followers', 'Views', 'Likes', 'Posts'].map(h => <th key={h} scope="col"><span className="text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>{h}</span></th>)}<td className="tt-x" /></tr></thead>
           <tbody>
             {boards.map(b => {

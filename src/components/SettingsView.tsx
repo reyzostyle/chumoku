@@ -20,12 +20,8 @@ export function SettingsView({ data, onDisconnect }: { data: TrackerState; onDis
       <div className="set-list">
         <Plan data={data} />
         <SignIn />
-        <Row label="Support">
-          <span className="flex flex-wrap gap-x-6 gap-y-2">
-            <a className="set-link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord<Out className="w-3.5 h-3.5" /></a>
-            <a className="set-link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-          </span>
-        </Row>
+        <Row label="Support"><a className="set-link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></Row>
+        <Row label="Discord"><a className="set-link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Open<Out className="w-3.5 h-3.5" /></a></Row>
         <DeleteAccount />
       </div>
       <p className="text-[13px] mt-6 flex gap-5" style={MUTED}>
@@ -38,15 +34,14 @@ export function SettingsView({ data, onDisconnect }: { data: TrackerState; onDis
 
 // One setting: its name, what it is now, what can be done about it, and
 // whatever opens under it.
-function Row({ label, children, action, more, error }: { label: string; children: React.ReactNode; action?: React.ReactNode; more?: React.ReactNode; error?: string }) {
+function Row({ label, children, action, more, error }: { label: string; children?: React.ReactNode; action?: React.ReactNode; more?: React.ReactNode; error?: string }) {
   return (
     <section className="set">
       <h2>{label}</h2>
-      <div className="min-w-0">
-        <div className="set-line"><div className="set-now">{children}</div>{action && <div className="flex items-center gap-4 flex-shrink-0">{action}</div>}</div>
-        {more && <div className="mt-4">{more}</div>}
-        {error && <p className="text-[13px] mt-3" style={RED}>{error}</p>}
-      </div>
+      <div className="set-now">{children}</div>
+      {action && <div className="set-act">{action}</div>}
+      {more && <div className="set-more">{more}</div>}
+      {error && <p className="set-more text-[13px]" style={RED}>{error}</p>}
     </section>
   );
 }
@@ -67,7 +62,7 @@ function Plan({ data }: { data: TrackerState }) {
   };
   const { accounts, messages, videos, label } = PLANS[plan.name], used = new Set(data.boards.flatMap(b => b.accounts)).size;
   // What is sold as unlimited is counted, not measured against a number.
-  const of = (n: number, most: number, what: string) => `${plan.name === 'unlimited' || n > most ? n : `${n} of ${most}`} ${what}`;
+  const of = (n: number, most: number) => (plan.name === 'unlimited' || n > most ? `${n}` : `${n} of ${most}`);
   return (
     <Row
       label="Plan" error={error}
@@ -76,10 +71,15 @@ function Plan({ data }: { data: TrackerState }) {
         {sub.ending ? <Button size="sm" variant="secondary" onClick={() => change('resume')} disabled={busy}>Keep {label}</Button>
           : <Button size="sm" variant="secondary" onClick={() => { window.location.hash = '#/upgrade'; }}>{plan.name === 'unlimited' ? 'Change' : 'Upgrade'}</Button>}
       </>}
-      more={sure && <Confirm text={`${label} stays on until ${date(sub.until!)}.`} yes={`Cancel ${label}`} no="Keep it" onYes={() => change('cancel')} onNo={() => setSure(false)} />}
+      more={sure ? <Confirm text={`${label} stays on until ${date(sub.until!)}.`} yes={`Cancel ${label}`} no="Keep it" onYes={() => change('cancel')} onNo={() => setSure(false)} /> : (
+        <dl className="used">
+          <div><dt>Accounts</dt><dd>{of(used, accounts)}</dd></div>
+          {messages > 0 && <div><dt>Messages</dt><dd>{of(plan.messages, messages)}</dd></div>}
+          {videos > 0 && <div><dt>Videos</dt><dd>{Math.min(plan.videos, videos)} of {videos}</dd></div>}
+        </dl>
+      )}
     >
       <p>{label}{plan.beta && <span style={MUTED}>, free in the beta</span>}{sub.until && <span style={MUTED}>, {sub.ending ? 'ends' : 'renews'} {date(sub.until)}</span>}</p>
-      <p className="set-note">{[of(used, accounts, 'accounts'), messages && of(plan.messages, messages, 'messages'), videos && `${Math.min(plan.videos, videos)} of ${videos} videos`].filter(Boolean).join(', ')}</p>
     </Row>
   );
 }
@@ -118,13 +118,11 @@ function SignIn() {
     }
     setState('done'); setPassword(''); setOpen(false);
   };
-  return (
+  return (<>
+    <Row label="Email" action={<Button size="sm" variant="secondary" onClick={() => signOut()}>Sign out</Button>}><p className="truncate">{user?.email}</p></Row>
     <Row
-      label="Account" error={error}
-      action={<>
-        <Button size="sm" variant="text" onClick={() => { setOpen(o => !o); setState(''); setError(''); }}>{state === 'done' ? <><Check className="w-3.5 h-3.5" />Password changed</> : 'Change password'}</Button>
-        <Button size="sm" variant="secondary" onClick={() => signOut()}>Sign out</Button>
-      </>}
+      label="Password" error={error}
+      action={<Button size="sm" variant="secondary" onClick={() => { setOpen(o => !o); setState(''); setError(''); }}>{state === 'done' ? <><Check className="w-3.5 h-3.5" />Changed</> : 'Change'}</Button>}
       more={open && (
         <form onSubmit={save} className="flex gap-2">
           <input type="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
@@ -132,8 +130,8 @@ function SignIn() {
           <Button type="submit" variant="primary" disabled={!password || state === 'busy'}>{state === 'busy' ? 'Saving' : 'Save'}</Button>
         </form>
       )}
-    ><p className="truncate">{user?.email}</p></Row>
-  );
+    />
+  </>);
 }
 
 function DeleteAccount() {
@@ -155,10 +153,8 @@ function DeleteAccount() {
   return (
     <Row
       label="Delete account" error={error}
-      action={step === 'idle' && <Button size="sm" variant="text" onClick={() => setStep('sure')}>Delete</Button>}
-    >
-      {step === 'sure' ? <Confirm text="Your tables and chat go with it, for good." yes="Delete account" onYes={go} onNo={() => setStep('idle')} />
-        : <p style={MUTED}>{step === 'busy' ? 'Deleting' : 'Your tables and chat go with it'}</p>}
-    </Row>
+      action={step !== 'sure' && <Button size="sm" variant="secondary" disabled={step === 'busy'} onClick={() => setStep('sure')}>{step === 'busy' ? 'Deleting' : 'Delete'}</Button>}
+      more={step === 'sure' && <Confirm text="Your tables and chat go with it, for good." yes="Delete account" onYes={go} onNo={() => setStep('idle')} />}
+    />
   );
 }

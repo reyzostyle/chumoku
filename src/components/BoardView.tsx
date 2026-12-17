@@ -84,7 +84,7 @@ export function BoardTable({ board, accounts, reading, failed, act, now }: {
   const visible = drag.order.map(id => rows.find(r => r.id === id)).filter((a): a is Account => !!a);
   return (
     <div className="overflow-x-auto">
-      <table className="tt">
+      <table className="tt" style={{ '--n': board.columns.length > 5 ? 4 : board.columns.length } as React.CSSProperties}>
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Account</span></th>
@@ -94,7 +94,7 @@ export function BoardTable({ board, accounts, reading, failed, act, now }: {
               return (
                 <th key={c} scope="col" aria-sort={on ? 'descending' : 'none'}>
                   <button type="button" data-on={on} onClick={() => act.save({ sort: on ? null : c })} title={on ? 'Back to your own order' : 'Highest first'}>
-                    {COLUMNS[c].label}<Down className="w-3 h-3" />
+                    {c === 'usual' ? <span>Usual<span className="max-sm:sr-only"> views</span></span> : COLUMNS[c].label}<Down className="w-3 h-3" />
                   </button>
                 </th>
               );
@@ -104,15 +104,17 @@ export function BoardTable({ board, accounts, reading, failed, act, now }: {
         <tbody>
           {visible.map(a => {
             const label = shownHandle(a.network, a.handle) || a.name || NETWORKS[a.network].name;
+            // The second line adds something: the handle, or the network when the name is the handle.
+            const under = a.name && label.replace(/^@/, '').toLowerCase() !== a.name.toLowerCase() ? label : NETWORKS[a.network].name;
             return (
               <tr key={a.id} ref={drag.ref(a.id)} data-drag={drag.dragging === a.id} onClick={() => act.open(a.id)}>
                 <th scope="row">
                   <span className="flex items-center gap-3 min-w-0">
                     {!board.sort && visible.length > 1 && <span className="tt-grip">{drag.handle(a.id, label)}</span>}
                     <Avatar account={a} />
-                    <button type="button" className="min-w-0 text-left" onClick={e => { e.stopPropagation(); act.open(a.id); }}>
+                    <button type="button" className="tt-who" onClick={e => { e.stopPropagation(); act.open(a.id); }}>
                       <span className="block text-[14px] font-medium truncate" style={{ color: 'var(--text)' }}>{a.name || label}</span>
-                      <span className="block text-[12px] truncate" style={{ color: 'var(--text-faint)' }}>{a.name ? shownHandle(a.network, a.handle) || NETWORKS[a.network].name : NETWORKS[a.network].name}</span>
+                      <span className="block text-[12px] truncate" style={{ color: 'var(--text-faint)' }}>{under}</span>
                     </button>
                   </span>
                 </th>

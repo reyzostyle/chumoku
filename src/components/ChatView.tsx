@@ -27,7 +27,7 @@ export function ChatView({ chat, asking, failed, plan, onAsk, onClear }: {
 
   return (
     <Page className="chat">
-      <header className="flex items-center gap-4 mb-8">
+      <header className="flex items-center gap-4 mb-5 sm:mb-8">
         <h1 className="t-title flex-1">Chat</h1>
         {chat.length > 0 && !asking && <Button variant="text" size="sm" onClick={() => (sure ? (setSure(false), onClear()) : setSure(true))}>{sure ? 'Clear it for good?' : 'Clear'}</Button>}
       </header>

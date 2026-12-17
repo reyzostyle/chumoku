@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChatRoundLineOutlineIcon as Chat, SettingsOutlineIcon as Settings, UserOutlineIcon as Person } from '@solar-icons/react';
 import { NETWORKS, PLANS, isOld, isShallow, tracker, type Account, type Board, type Exchange, type Period, type Post, type Target, type TrackerState } from '../lib/tracker';
 import { BETA_KEY } from '../lib/brand';
 import { AccountSheet } from './AccountSheet';
@@ -185,14 +184,6 @@ export function TrackerApp() {
             />
           ) : <Page><Button variant="primary" className="self-start" onClick={newBoard}>New table</Button></Page>}
       </main>
-
-      <nav className="dock" aria-label="Main">
-        <div>
-          <a href={here} aria-current={at === 'accounts' ? 'page' : undefined}><Person className="w-5 h-5" />Accounts</a>
-          <a href="#/chat" aria-current={place.at === 'chat' ? 'page' : undefined}><Chat className="w-5 h-5" />Chat</a>
-          <a href="#/settings" aria-current={at === 'settings' || at === 'upgrade' ? 'page' : undefined}><Settings className="w-5 h-5" />Settings</a>
-        </div>
-      </nav>
 
       {sheet && board && (
         <AccountSheet

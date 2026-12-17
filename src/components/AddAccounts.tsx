@@ -50,13 +50,13 @@ export function AddAccounts({ onAdd, onCancel }: { onAdd: (targets: Target[]) =>
       <div className="flex gap-2">
         <input
           value={input} onChange={e => setInput(e.target.value)} autoFocus disabled={busy}
-          placeholder="@name or profile links" aria-label="@name or profile links"
+          placeholder="@name or link" aria-label="@name or link"
           autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field flex-1 min-w-0"
         />
         <Button type="submit" variant="primary" disabled={!targets.length || asksWhere || busy}>
           {busy ? 'Adding' : targets.length > 1 ? `Add ${targets.length}` : 'Add'}
         </Button>
-        {onCancel && <Button variant="ghost" onClick={() => { take(PENDING_ADD_KEY); onCancel(); }} className="hidden sm:inline-flex">Cancel</Button>}
+        {onCancel && <Button variant="ghost" onClick={() => { take(PENDING_ADD_KEY); onCancel(); }}>Cancel</Button>}
       </div>
       <p className="text-[13px] mt-4 mb-2" style={{ color: asksWhere ? 'var(--text)' : 'var(--text-muted)' }}>
         {unreadable ? 'That is not a profile link' : names.length ? `Where is ${names[0].startsWith('@') ? names[0] : `@${names[0]}`}?` : 'Networks'}
