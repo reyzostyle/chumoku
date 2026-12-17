@@ -106,7 +106,7 @@ export function render(): PrerenderRoute[] {
       // because this is the copy that actually reaches the crawler.
       // Under ~155 characters, or Google cuts it mid-sentence.
       path: '/',
-      title: 'Chumoku - Every social account in one table',
+      title: 'Chumoku - Post everywhere, know what works',
       description:
         "Track followers, views and posts across 17 social networks in one table, your accounts and the ones you watch. Ask why a post worked. Works inside Claude.",
       html: wrap(<LandingPage />),
